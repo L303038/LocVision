@@ -1,0 +1,148 @@
+<Window x:Class="ZhongHao.Vision.Views.CaliperWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:v="clr-namespace:ZhongHao.Vision.Views"
+        Title="在图像上绘制卡尺" Icon="{StaticResource ProductLogo}" Width="1170" Height="770" MinWidth="840" MinHeight="520"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Window.Resources>
+        <Style x:Key="SmallField" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="Width" Value="67"/><Setter Property="Height" Value="29"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="Padding" Value="3,1"/>
+            <Setter Property="Margin" Value="8,0,0,0"/>
+        </Style>
+        <Style x:Key="Prop" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Width" Value="85"/>
+        </Style>
+    </Window.Resources>
+    <Grid Margin="14,12">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <DockPanel>
+            <Button x:Name="Open" DockPanel.Dock="Right" Content="选择底图…" Click="Open_Click" Margin="8,0,0,0"/>
+            <Button DockPanel.Dock="Right" Content="适应窗口" Click="Fit_Click" Margin="8,0,0,0"/>
+            <StackPanel>
+                <TextBlock x:Name="Heading" FontSize="19" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="SourceName" Style="{StaticResource MutedText}" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+        </DockPanel>
+        <DockPanel Grid.Row="1" Margin="0,10,0,10">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <CheckBox x:Name="Boxes" Content="显示卡尺" IsChecked="True" VerticalAlignment="Center"/>
+                <CheckBox x:Name="Points" Content="显示边缘点" IsChecked="True" VerticalAlignment="Center" Margin="12,0,0,0"/>
+            </StackPanel>
+            <WrapPanel>
+                <Button x:Name="Redraw" Content="重新绘制" Click="Redraw_Click" Style="{StaticResource SmallButton}"/>
+                <Button x:Name="Three" Content="三点定圆" Click="Three_Click" Style="{StaticResource SmallButton}" Margin="6,0,0,0"/>
+                <Button x:Name="Undo" Content="撤销" ToolTip="恢复调整前的卡尺（Ctrl+Z）" Click="Undo_Click" Style="{StaticResource SmallButton}" Margin="6,0,0,0"/>
+                <StackPanel x:Name="FromCalibration" Orientation="Horizontal" Visibility="Collapsed" Margin="6,0,0,0">
+                    <Button x:Name="LoadA" Content="标定线 A" Style="{StaticResource SmallButton}" Click="LoadCalibration_Click"/>
+                    <Button x:Name="LoadB" Content="标定线 B" Style="{StaticResource SmallButton}" Margin="5,0,0,0" Click="LoadCalibration_Click"/>
+                </StackPanel>
+                <TextBlock x:Name="Instruction" Margin="12,0,8,0" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold"/>
+            </WrapPanel>
+        </DockPanel>
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="324"/></Grid.ColumnDefinitions>
+            <Grid Margin="0,0,12,0">
+                <v:CaliperCanvas x:Name="Surface" AutomationProperties.Name="卡尺绘制和轮廓预览"/>
+                <TextBlock x:Name="Empty" Foreground="#E2EDF6" Text="请先选择要绘制卡尺的相机底图。" TextAlignment="Center"
+                    TextWrapping="Wrap" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="20" IsHitTestVisible="False"/>
+            </Grid>
+            <Border Grid.Column="1" Style="{StaticResource Card}" Padding="0">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="12,9,12,9">
+                        <DockPanel>
+                            <Button x:Name="Reverse" Content="反向 ⇄" DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Click="Reverse_Click" ToolTip="箭头反向，并按新的方向重新判断黑白变化和先后顺序"/>
+                            <TextBlock x:Name="Direction" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,6,0,0">
+                            <TextBlock Text="搜索方向" Style="{StaticResource Prop}"/>
+                            <ComboBox x:Name="Scan" ItemTemplate="{StaticResource CaliperChoiceText}" AutomationProperties.Name="搜索方向"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,6,0,0">
+                            <TextBlock Text="边缘极性" Style="{StaticResource Prop}"/>
+                            <ComboBox x:Name="Polarity" ItemTemplate="{StaticResource CaliperChoiceText}" AutomationProperties.Name="边缘极性" ToolTip="沿图上的橙色箭头，判断灰度从黑到白或从白到黑。"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,6,0,0">
+                            <TextBlock Text="取哪条边" Style="{StaticResource Prop}"/>
+                            <ComboBox x:Name="Choice" ItemTemplate="{StaticResource CaliperChoiceText}" AutomationProperties.Name="取哪条边" ToolTip="在每个蓝框内，先按黑白极性过滤，再沿箭头选择第一条边、最后一条边、最强边或最近边。"/>
+                        </DockPanel>
+                        <Border Height="1" Margin="0,12,0,9" Background="{DynamicResource BorderBrush}"/>
+                        <DockPanel>
+                            <TextBlock x:Name="CountCaption" DockPanel.Dock="Right" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="卡尺设置" FontSize="15" FontWeight="Bold"/>
+                        </DockPanel>
+                        <DockPanel x:Name="RangeGroup" Margin="0,9,0,0">
+                            <TextBlock Text="搜索半宽" Style="{StaticResource Prop}" ToolTip="轮廓两侧各搜索的像素数。可拖动图上橙色方块。"/>
+                            <TextBox x:Name="Range" DockPanel.Dock="Right" Style="{StaticResource SmallField}" AutomationProperties.Name="搜索半宽（px）"/>
+                            <Slider x:Name="RangeSlider" VerticalAlignment="Center" Minimum="4" Maximum="96" IsSnapToTickEnabled="True" TickFrequency="1"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,6,0,0">
+                            <TextBlock Text="采样宽度" Style="{StaticResource Prop}" ToolTip="沿轮廓平均的像素宽度。"/>
+                            <TextBox x:Name="Band" DockPanel.Dock="Right" Style="{StaticResource SmallField}" AutomationProperties.Name="采样宽度（px）"/>
+                            <Slider x:Name="BandSlider" VerticalAlignment="Center" Minimum="1" Maximum="48" IsSnapToTickEnabled="True" TickFrequency="1"/>
+                        </DockPanel>
+                        <StackPanel x:Name="MultiGroup">
+                            <DockPanel Margin="0,6,0,0">
+                                <TextBlock Text="卡尺数量" Style="{StaticResource Prop}"/>
+                                <TextBox x:Name="Samples" DockPanel.Dock="Right" Style="{StaticResource SmallField}" AutomationProperties.Name="卡尺数量"/>
+                                <Button DockPanel.Dock="Right" x:Name="CountUp" Style="{StaticResource SmallButton}" Content="+" Width="26" Height="27" Padding="0" Click="Count_Click" ToolTip="增加一把卡尺" AutomationProperties.Name="增加一把卡尺"/>
+                                <Button x:Name="CountDown" Style="{StaticResource SmallButton}" Content="−" Width="26" Height="27" Padding="0" Click="Count_Click" ToolTip="减少一把卡尺" AutomationProperties.Name="减少一把卡尺"/>
+                                <Slider x:Name="SamplesSlider" Margin="4,0" VerticalAlignment="Center" Minimum="3" Maximum="128" IsSnapToTickEnabled="True" TickFrequency="1"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,6,0,0">
+                                <TextBlock Text="最少有效点" Style="{StaticResource Prop}"/>
+                                <TextBox x:Name="MinHits" DockPanel.Dock="Right" Style="{StaticResource SmallField}" AutomationProperties.Name="最少有效点"/>
+                                <Slider x:Name="MinSlider" VerticalAlignment="Center" Minimum="2" Maximum="128" IsSnapToTickEnabled="True" TickFrequency="1"/>
+                            </DockPanel>
+                            <DockPanel x:Name="ArcGroup" Margin="0,6,0,0">
+                                <TextBlock Text="圆弧角度 °" Style="{StaticResource Prop}" ToolTip="从蓝色端点开始顺时针布置卡尺。360° 为整圆。"/>
+                                <TextBox x:Name="Sweep" DockPanel.Dock="Right" Style="{StaticResource SmallField}" AutomationProperties.Name="圆弧角度"/>
+                                <Slider x:Name="SweepSlider" VerticalAlignment="Center" Minimum="15" Maximum="360" IsSnapToTickEnabled="True" TickFrequency="1"/>
+                            </DockPanel>
+                        </StackPanel>
+
+                        <Border Height="1" Margin="0,12,0,10" Background="{DynamicResource BorderBrush}"/>
+                        <DockPanel Margin="0,0,0,0">
+                            <TextBlock x:Name="LengthLabel" Text="线长 px" Style="{StaticResource Prop}"/>
+                            <TextBox x:Name="LengthValue" DockPanel.Dock="Right" Style="{StaticResource SmallField}" AutomationProperties.Name="长度或半径（px）"/>
+                            <Slider x:Name="LengthSlider" Minimum="1" Maximum="640" VerticalAlignment="Center" TickFrequency="1" IsSnapToTickEnabled="True"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,6,0,0">
+                            <TextBlock x:Name="AngleLabel" Text="角度 °" Style="{StaticResource Prop}" ToolTip="从图像向右为 0°，顺时针为正。"/>
+                            <TextBox x:Name="AngleValue" DockPanel.Dock="Right" Style="{StaticResource SmallField}" AutomationProperties.Name="角度（度）"/>
+                            <Slider x:Name="AngleSlider" Minimum="-180" Maximum="180" VerticalAlignment="Center" TickFrequency="1" IsSnapToTickEnabled="True"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,8,0,0">
+                            <TextBlock Text="强度下限" Style="{StaticResource Prop}"/>
+                            <TextBox x:Name="Strength" DockPanel.Dock="Right" Style="{StaticResource SmallField}" AutomationProperties.Name="边缘强度下限"/>
+                            <Slider x:Name="StrengthSlider" VerticalAlignment="Center" Minimum="1" Maximum="120" IsSnapToTickEnabled="True" TickFrequency="1"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,8,0,0">
+                            <TextBlock Text="平滑 σ" Style="{StaticResource Prop}"/>
+                            <TextBox x:Name="Sigma" DockPanel.Dock="Right" Style="{StaticResource SmallField}" AutomationProperties.Name="平滑系数"/>
+                            <Slider x:Name="SigmaSlider" VerticalAlignment="Center" Minimum="0.4" Maximum="5" IsSnapToTickEnabled="True" TickFrequency=".1"/>
+                        </DockPanel>
+                        <Border Height="1" Margin="0,13" Background="{DynamicResource BorderBrush}"/>
+                        <TextBlock Text="图上操作" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                        <TextBlock x:Name="Tips" Style="{StaticResource MutedText}" TextWrapping="Wrap" LineHeight="20"/>
+                        <TextBlock x:Name="Coordinates" TextWrapping="Wrap" Margin="0,6,0,0" FontSize="12"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+        <DockPanel Grid.Row="3" Margin="0,11,0,0">
+            <Button DockPanel.Dock="Right" Content="取消" Margin="8,0,0,0" IsCancel="True"/>
+            <Button x:Name="Apply" DockPanel.Dock="Right" Content="采用卡尺" Click="Apply_Click" Style="{StaticResource PrimaryButton}" IsDefault="True"/>
+            <StackPanel Margin="0,0,8,0">
+                <TextBlock x:Name="Report" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap"/>
+                <WrapPanel Margin="0,3,0,0">
+                        <TextBlock Text="✥ 框内移动　● 两端调长　" Style="{StaticResource MutedText}"/>
+                        <TextBlock Text="● " Foreground="#17C592"/><TextBlock Text="旋转　" Style="{StaticResource MutedText}"/>
+                        <TextBlock Text="■ " Foreground="#AB58DB"/><TextBlock Text="采样宽度　" Style="{StaticResource MutedText}"/>
+                        <StackPanel x:Name="RangeLegend" Orientation="Horizontal"><TextBlock Text="■ " Foreground="#E79808"/><TextBlock Text="搜索半宽　" Style="{StaticResource MutedText}"/></StackPanel>
+                        <StackPanel x:Name="ArcLegend" Orientation="Horizontal"><TextBlock Text="■ " Foreground="#F4678C"/><TextBlock Text="弧终点　" Style="{StaticResource MutedText}"/></StackPanel>
+                        <TextBlock Text="滚轮缩放 · 中键平移" Style="{StaticResource MutedText}"/>
+                    </WrapPanel>
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>

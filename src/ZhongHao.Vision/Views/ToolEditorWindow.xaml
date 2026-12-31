@@ -1,0 +1,374 @@
+<Window x:Class="ZhongHao.Vision.Views.ToolEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:cv="clr-namespace:LocVision.Imaging"
+        Title="工具参数与 ROI 调试" Width="1120" Height="760" MinWidth="900" MinHeight="510"
+        WindowStartupLocation="CenterOwner" Closing="Window_Closing">
+    <Grid Margin="10">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="380" /></Grid.ColumnDefinitions>
+        <Border x:Name="EditorPreviewArea" Style="{StaticResource Card}" Padding="0" Margin="0,0,10,0">
+            <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="36" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+                    <DockPanel Margin="8,0">
+                        <Button x:Name="CaliperButton" DockPanel.Dock="Right" Content="画卡尺…" Click="Caliper_Click"
+                                Visibility="Collapsed" Style="{StaticResource PrimaryButton}" Height="29" Padding="8,2" Margin="6,3,0,3" />
+                        <Button x:Name="RoiButton" DockPanel.Dock="Right" Content="框选 ROI" Click="Roi_Click"
+                                Style="{StaticResource SmallButton}" Margin="6,3,0,3" />
+                        <ComboBox x:Name="PreviewModeBox" DockPanel.Dock="Right" Width="112" Margin="6,3,0,3"
+                                  SelectedValuePath="Tag" SelectionChanged="PreviewMode_Changed">
+                            <ComboBoxItem x:Name="ChannelViewItem" Content="处理后通道" Tag="Channel" />
+                            <ComboBoxItem Content="原图叠加" Tag="Original" />
+                            <ComboBoxItem x:Name="MaskViewItem" Content="二值结果" Tag="Mask" IsEnabled="False" />
+                        </ComboBox>
+                        <TextBlock x:Name="PreviewTitle" Text="检测预览" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" />
+                    </DockPanel>
+                </Border>
+                <cv:ImageViewport x:Name="PreviewView" Grid.Row="1" ImageReady="PreviewView_ImageReady" MoveContent="False" Background="Black" />
+                <TextBlock x:Name="PixelReadout" Grid.Row="2" Margin="10,5" Style="{StaticResource MutedText}" />
+            </Grid>
+        </Border>
+        <DockPanel Grid.Column="1">
+            <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+                <StackPanel>
+                    <TextBlock x:Name="PreviewFeedback" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,5" />
+                    <DockPanel x:Name="LearningProgressPanel" Visibility="Collapsed">
+                        <Button x:Name="StopLearningButton" DockPanel.Dock="Right" Content="停止学习" Click="CancelLearning_Click" Margin="8,0,0,0" />
+                        <ProgressBar x:Name="LearningProgress" Height="9" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <Grid x:Name="EditorActions">
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <Button x:Name="PreviewButton" Content="应用参数并预览" Click="Preview_Click" Style="{StaticResource PrimaryButton}" Height="36" />
+                        <Button x:Name="SaveToolButton" Grid.Column="1" Content="完成并保存" Click="Close_Click" Margin="6,0,0,0" ToolTip="将预览参数、ROI 和参考位姿应用到当前相机" />
+                        <Button x:Name="CancelToolButton" Grid.Column="2" Content="取消" Click="CancelTool_Click" IsCancel="True" Margin="6,0,0,0" ToolTip="放弃本次修改并关闭窗口" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+            <ScrollViewer x:Name="EditorProperties" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <StackPanel x:Name="OcrParameters" Visibility="Collapsed">
+                    <Border Style="{StaticResource ParameterGroup}" Margin="0,0,0,8">
+                        <StackPanel>
+                            <TextBlock Text="字符识别" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="框选文字所在区域，再填写需要核对的内容。" Style="{StaticResource MutedText}" TextWrapping="Wrap" />
+                            <TextBlock Text="期望字符（留空时只识别）" Style="{StaticResource FieldLabel}" />
+                            <TextBox x:Name="OcrExpectedTextBox" Text="{Binding [ExpectedText].Value, UpdateSourceTrigger=PropertyChanged}"
+                                     AcceptsReturn="True" TextWrapping="Wrap" MinHeight="42" VerticalContentAlignment="Top" />
+                            <TextBlock Text="文字排版" Style="{StaticResource FieldLabel}" />
+                            <ComboBox SelectedValuePath="Tag" SelectedValue="{Binding [OcrLayout].Value, Mode=TwoWay}">
+                                <ComboBoxItem Content="单行文字" Tag="Line" />
+                                <ComboBoxItem Content="多行文字" Tag="Multiline" />
+                                <ComboBoxItem Content="单个印刷字符（字库优先）" Tag="Glyph"
+                                              ToolTip="先用本地训练字库识别，字形不明确时由离线 OCR 复核。" />
+                            </ComboBox>
+                        </StackPanel>
+                    </Border>
+                    <Expander Header="图像处理与匹配条件" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,8">
+                        <Border Style="{StaticResource ParameterGroup}" Margin="0,6,0,0">
+                            <StackPanel>
+                                <TextBlock Text="文字颜色" Style="{StaticResource FieldLabel}" />
+                                <ComboBox SelectedValuePath="Tag" SelectedValue="{Binding [OcrPolarity].Value, Mode=TwoWay}">
+                                    <ComboBoxItem Content="自动判断" Tag="Auto" />
+                                    <ComboBoxItem Content="深色字 · 浅色背景" Tag="Dark" />
+                                    <ComboBoxItem Content="浅色字 · 深色背景" Tag="Light" />
+                                </ComboBox>
+                                <TextBlock Text="图像处理" Style="{StaticResource FieldLabel}" />
+                                <ComboBox x:Name="OcrProcessingBox" SelectedValuePath="Tag" SelectedValue="{Binding [OcrProcessing].Value, Mode=TwoWay}">
+                                    <ComboBoxItem Content="灰度" Tag="Gray" />
+                                    <ComboBoxItem Content="自动二值化" Tag="AutoBinary" />
+                                    <ComboBoxItem Content="固定阈值二值化" Tag="FixedBinary" />
+                                </ComboBox>
+                                <StackPanel>
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedValue, ElementName=OcrProcessingBox}" Value="FixedBinary">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+                                    <TextBlock Text="固定阈值（0～255）" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Text="{Binding [OcrThreshold].Value, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <CheckBox Content="沿用相机通道与预处理" IsChecked="{Binding [OcrUseCameraPreprocess].BooleanValue}" Margin="0,7,0,0"
+                                          ToolTip="默认从原图灰度识别，保留细笔画。需要使用相机通道或滤镜时，可打开此项。" />
+                                <UniformGrid Columns="2">
+                                    <StackPanel Margin="0,0,6,0">
+                                        <TextBlock Text="最低置信度（0～1）" Style="{StaticResource FieldLabel}" />
+                                        <TextBox Text="{Binding [OcrMinConfidence].Value, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <TextBlock Text="期望字符数（0 不限）" Style="{StaticResource FieldLabel}" />
+                                        <TextBox Text="{Binding [ExpectedCount].Value, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                </UniformGrid>
+                                <CheckBox Content="忽略空格和换行" IsChecked="{Binding [OcrIgnoreWhitespace].BooleanValue}" Margin="0,8,0,0" />
+                                <CheckBox Content="忽略英文字母大小写" IsChecked="{Binding [OcrIgnoreCase].BooleanValue}" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </Expander>
+                    <Border x:Name="OcrResultPanel" Style="{StaticResource ParameterGroup}" Margin="0,0,0,8">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="识别结果" Style="{StaticResource SectionTitle}" Margin="0" />
+                                <TextBlock Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontWeight="SemiBold" Margin="12,0,0,0" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding Value}" FontSize="17" TextWrapping="Wrap" Margin="0,7,0,4" />
+                            <TextBlock Text="{Binding Detail}" Style="{StaticResource MutedText}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+                <StackPanel x:Name="DefectParameters" DataContext="{x:Null}">
+                    <Border x:Name="DefectChannelPanel" Style="{StaticResource ParameterGroup}" Margin="0,0,0,8">
+                        <StackPanel>
+                            <TextBlock Text="检测通道" Style="{StaticResource SectionTitle}" />
+                            <ComboBox x:Name="DefectChannelBox" SelectedValuePath="Tag" SelectedValue="{Binding [DefectChannel].Value, Mode=TwoWay}">
+                                <ComboBoxItem Content="跟随相机通道" Tag="Camera" />
+                                <ComboBoxItem Content="灰度" Tag="Gray" />
+                                <ComboBoxItem Content="红色 R" Tag="R" />
+                                <ComboBoxItem Content="绿色 G" Tag="G" />
+                                <ComboBoxItem Content="蓝色 B" Tag="B" />
+                                <ComboBoxItem Content="自定义 RGB 权重" Tag="Custom" />
+                                <ComboBoxItem Content="自定义 RGB 差分（支持负权重）" Tag="SignedCustom" />
+                            </ComboBox>
+                            <UniformGrid Columns="3" Margin="0,7,0,0">
+                                <UniformGrid.Style><Style TargetType="UniformGrid">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedValue, ElementName=DefectChannelBox}" Value="Custom">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding SelectedValue, ElementName=DefectChannelBox}" Value="SignedCustom">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style></UniformGrid.Style>
+                                <StackPanel Margin="0,0,5,0"><TextBlock Text="R 权重" Style="{StaticResource FieldLabel}" /><TextBox Text="{Binding [DefectRedWeight].Value, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                                <StackPanel Margin="0,0,5,0"><TextBlock Text="G 权重" Style="{StaticResource FieldLabel}" /><TextBox Text="{Binding [DefectGreenWeight].Value, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                                <StackPanel><TextBlock Text="B 权重" Style="{StaticResource FieldLabel}" /><TextBox Text="{Binding [DefectBlueWeight].Value, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                            </UniformGrid>
+                            <CheckBox x:Name="DefectUsePreprocessBox" Content="使用相机预处理" Margin="0,7,0,0"
+                                      IsChecked="{Binding [DefectUseCameraPreprocess].BooleanValue}"
+                                      ToolTip="关闭后保留选定通道的原始像素，适合细划痕和细纹理。" Visibility="Collapsed" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource ParameterGroup}" Margin="0,0,0,8">
+                        <StackPanel>
+                            <TextBlock x:Name="DefectMethodTitle" Text="阈值分割" Style="{StaticResource SectionTitle}" />
+                            <StackPanel x:Name="GrayThresholdFields">
+                                <ComboBox x:Name="ThresholdModeBox" SelectedValuePath="Tag" SelectedValue="{Binding [DefectThresholdMode].Value, Mode=TwoWay}">
+                                    <ComboBoxItem Content="固定灰度范围" Tag="Range" />
+                                    <ComboBoxItem Content="自动找暗缺陷" Tag="AutoDark" />
+                                    <ComboBoxItem Content="自动找亮缺陷" Tag="AutoLight" />
+                                </ComboBox>
+                                <UniformGrid Columns="2" Margin="0,7,0,0">
+                                    <UniformGrid.Style><Style TargetType="UniformGrid">
+                                        <Setter Property="IsEnabled" Value="False" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedValue, ElementName=ThresholdModeBox}" Value="Range"><Setter Property="IsEnabled" Value="True" /></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style></UniformGrid.Style>
+                                    <StackPanel Margin="0,0,5,0"><TextBlock Text="灰度下限" Style="{StaticResource FieldLabel}" /><TextBox x:Name="MinGrayInput" Text="{Binding [MinGray].Value, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                                    <StackPanel><TextBlock Text="灰度上限" Style="{StaticResource FieldLabel}" /><TextBox x:Name="MaxGrayInput" Text="{Binding [MaxGray].Value, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                                </UniformGrid>
+                            </StackPanel>
+                            <StackPanel x:Name="ReferenceThresholdFields">
+                                <TextBlock Text="良品参考图" Style="{StaticResource FieldLabel}" />
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="选图…" Click="BrowseReference_Click" DataContext="{Binding [ReferenceImagePath]}"
+                                            Style="{StaticResource SmallButton}" Margin="5,0,0,0" />
+                                    <TextBox Text="{Binding [ReferenceImagePath].Value, UpdateSourceTrigger=PropertyChanged}" />
+                                </DockPanel>
+                                <CheckBox x:Name="NormalizeReferenceExposureBox" Content="补偿曝光变化"
+                                          IsChecked="{Binding [ReferenceNormalizeLight].BooleanValue}" Margin="0,7,0,0"
+                                          ToolTip="补偿整体亮度和对比度变化。先确保工件对齐，适合缺陷只占画面少量面积的场景。" />
+                                <UniformGrid Columns="2" Margin="0,7,0,0">
+                                    <StackPanel Margin="0,0,5,0"><TextBlock Text="最小灰度差" Style="{StaticResource FieldLabel}" /><TextBox Text="{Binding [Threshold].Value, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                                    <StackPanel><TextBlock Text="边缘容差（px）" Style="{StaticResource FieldLabel}" /><TextBox Text="{Binding [EdgeTolerance].Value, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                                </UniformGrid>
+                            </StackPanel>
+                            <StackPanel x:Name="LearningPanel" Visibility="Collapsed" Margin="0,5,0,5">
+                                <Button x:Name="LearnSamplesButton" Content="选择多张良品图并学习…" Click="LearnSamples_Click" />
+                                <TextBlock x:Name="LearnedStatus" TextWrapping="Wrap" Foreground="{DynamicResource AccentBrush}" Margin="0,6,0,2" />
+                                <TextBlock Text="同一工位至少 3 张，建议 8 张以上。第一张为对位基准。更改通道、预处理、对位或亮度补偿后需重新学习。" Style="{StaticResource MutedText}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel x:Name="DefectMethodFields" Visibility="Collapsed" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource ParameterGroup}" Margin="0,0,0,8">
+                        <StackPanel>
+                            <TextBlock Text="面积与数量" Style="{StaticResource SectionTitle}" />
+                            <UniformGrid Columns="2">
+                                <StackPanel Margin="0,0,5,0"><TextBlock Text="单个面积下限（px²）" Style="{StaticResource FieldLabel}" /><TextBox Text="{Binding [MinArea].Value, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                                <StackPanel><TextBlock Text="单个面积上限（px²）" Style="{StaticResource FieldLabel}" /><TextBox Text="{Binding [MaxArea].Value, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                            </UniformGrid>
+                            <Expander x:Name="ShapeFilterSection" Header="宽高和触边筛选" Margin="0,9,0,0" Foreground="{DynamicResource TextBrush}">
+                                <StackPanel Margin="0,6,0,0">
+                                    <TextBlock Text="按图像水平和竖直方向测量，单位为像素。填 0 表示不限制。" Style="{StaticResource MutedText}" TextWrapping="Wrap" />
+                                    <UniformGrid Columns="2" Margin="0,5,0,0">
+                                        <StackPanel Margin="0,0,5,0"><TextBlock Text="宽度下限" Style="{StaticResource FieldLabel}" /><TextBox x:Name="MinBoxWidthField" Text="{Binding [MinBoxWidth].Value, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                                        <StackPanel><TextBlock Text="宽度上限" Style="{StaticResource FieldLabel}" /><TextBox x:Name="MaxBoxWidthField" Text="{Binding [MaxBoxWidth].Value, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                                        <StackPanel Margin="0,4,5,0"><TextBlock Text="高度下限" Style="{StaticResource FieldLabel}" /><TextBox Text="{Binding [MinBoxHeight].Value, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                                        <StackPanel Margin="0,4,0,0"><TextBlock Text="高度上限" Style="{StaticResource FieldLabel}" /><TextBox Text="{Binding [MaxBoxHeight].Value, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                                    </UniformGrid>
+                                    <TextBlock Text="排除边缘宽度（px）" Style="{StaticResource FieldLabel}" Margin="0,5,0,0" />
+                                    <TextBox x:Name="BorderExclusionField" Text="{Binding [ExcludeBorderPx].Value, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Text="填 1 排除碰到 ROI 或图像边缘的整块缺陷。检测边缘崩缺时建议保留 0。" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Expander>
+                            <CheckBox x:Name="TotalAreaBox" Content="启用累计面积判定" IsChecked="{Binding [UseTotalArea].BooleanValue}" Margin="0,7,0,0"
+                                      ToolTip="按通过面积、宽高和触边筛选的缺陷面积之和判定。" />
+                            <ComboBox Margin="0,4,0,0" IsEnabled="{Binding IsChecked, ElementName=TotalAreaBox}" SelectedValuePath="Tag"
+                                      SelectedValue="{Binding [TotalAreaMode].Value, Mode=TwoWay}">
+                                <ComboBoxItem Content="累计面积在范围外判 NG" Tag="OutsideNg" />
+                                <ComboBoxItem Content="累计面积在范围内判 NG" Tag="InsideNg" />
+                            </ComboBox>
+                            <UniformGrid Columns="2" IsEnabled="{Binding IsChecked, ElementName=TotalAreaBox}">
+                                <StackPanel Margin="0,0,5,0"><TextBlock Text="累计面积下限（px²）" Style="{StaticResource FieldLabel}" /><TextBox Text="{Binding [MinTotalArea].Value, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                                <StackPanel><TextBlock Text="累计面积上限（px²）" Style="{StaticResource FieldLabel}" /><TextBox Text="{Binding [MaxTotalArea].Value, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                            </UniformGrid>
+                            <TextBlock Text="允许缺陷数" Style="{StaticResource FieldLabel}" Margin="0,7,0,0" />
+                            <TextBox Text="{Binding [MaxAllowedDefects].Value, UpdateSourceTrigger=PropertyChanged}" ToolTip="超过允许缺陷数即 NG。" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource ParameterGroup}" Margin="0,0,0,8">
+                        <StackPanel>
+                            <TextBlock Text="形态处理" Style="{StaticResource SectionTitle}" />
+                            <ComboBox SelectedValuePath="Tag" SelectedValue="{Binding [MorphologyShape].Value, Mode=TwoWay}">
+                                <ComboBoxItem Content="圆形结构元" Tag="Circle" />
+                                <ComboBoxItem Content="矩形结构元" Tag="Rectangle" />
+                            </ComboBox>
+                            <UniformGrid Columns="2" Margin="0,7,0,0">
+                                <StackPanel Margin="0,0,5,0"><TextBlock Text="开运算半径" Style="{StaticResource FieldLabel}" /><TextBox Text="{Binding [OpeningRadius].Value, UpdateSourceTrigger=PropertyChanged}" ToolTip="去掉小杂点。0 表示关闭。矩形半径取整数部分。" /></StackPanel>
+                                <StackPanel><TextBlock Text="闭运算半径" Style="{StaticResource FieldLabel}" /><TextBox Text="{Binding [ClosingRadius].Value, UpdateSourceTrigger=PropertyChanged}" ToolTip="连接邻近的细缝。0 表示关闭。矩形半径取整数部分。" /></StackPanel>
+                            </UniformGrid>
+                            <UniformGrid x:Name="ReferenceBoxOptions" Columns="2" Margin="0,7,0,0">
+                                <StackPanel Margin="0,0,5,0"><TextBlock Text="边界细化半径" Style="{StaticResource FieldLabel}" /><TextBox Text="{Binding [DetailRadius].Value, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                                <StackPanel><TextBlock Text="定位框留边" Style="{StaticResource FieldLabel}" /><TextBox Text="{Binding [BoxMargin].Value, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                            </UniformGrid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+                <Expander x:Name="SetupSection" Header="工具与参考位姿" Foreground="{DynamicResource TextBrush}">
+                <StackPanel>
+                <TextBlock Text="工具名称" Style="{StaticResource FieldLabel}" />
+                <TextBox x:Name="ToolNameBox" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+                <TextBlock Text="工具 ID（供夹角/间距工具引用）" Style="{StaticResource FieldLabel}" Margin="0,9,0,5" />
+                <TextBox Text="{Binding Id, Mode=OneWay}" IsReadOnly="True" />
+                <CheckBox Content="启用此工具" IsChecked="{Binding Enabled}" Margin="0,10,0,4" />
+                <StackPanel x:Name="AlignmentOptions">
+                <CheckBox Content="随产品模板位姿对齐" IsChecked="{Binding UseTemplateAlignment}" />
+                <CheckBox Content="在结果图上显示 ROI" IsChecked="{Binding ShowRoi}" />
+                <Border Style="{StaticResource ParameterGroup}" Margin="0,9,0,0">
+                    <StackPanel>
+                        <TextBlock Text="ROI 跟随参考位姿" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="{Binding ReferencePoseText}" Style="{StaticResource MutedText}" TextWrapping="Wrap" />
+                        <TextBlock x:Name="CurrentPoseText" Text="当前图像模板：未检测" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                        <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
+                            <Button x:Name="CapturePoseButton" Content="用当前模板位姿设为参考" Click="CapturePose_Click" Width="166" Margin="0,0,6,0" />
+                            <Button Content="清除参考" Click="ClearPose_Click" Width="84" />
+                        </StackPanel>
+                        <TextBlock Text="框选 ROI 时会自动记录当前图像的模板位置与角度；运行时 ROI 将按同一相对关系跟随模板。" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,5,0,0" />
+                    </StackPanel>
+                </Border>
+                </StackPanel>
+                </StackPanel>
+                </Expander>
+                <Border x:Name="RoiOptions" Style="{StaticResource ParameterGroup}" Margin="0,12,0,10">
+                    <StackPanel>
+                        <TextBlock Text="工具 ROI" Style="{StaticResource SectionTitle}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,5,0"><TextBlock Text="起始行" Style="{StaticResource FieldLabel}" /><TextBox x:Name="RoiStartRow" TextChanged="RoiTextChanged" Text="{Binding Roi.Row1, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                            <StackPanel Grid.Column="1" Margin="0,0,5,0"><TextBlock Text="起始列" Style="{StaticResource FieldLabel}" /><TextBox TextChanged="RoiTextChanged" Text="{Binding Roi.Column1, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                            <StackPanel Grid.Column="2" Margin="0,0,5,0"><TextBlock Text="结束行" Style="{StaticResource FieldLabel}" /><TextBox x:Name="RoiEndRow" TextChanged="RoiTextChanged" Text="{Binding Roi.Row2, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                            <StackPanel Grid.Column="3"><TextBlock Text="结束列" Style="{StaticResource FieldLabel}" /><TextBox TextChanged="RoiTextChanged" Text="{Binding Roi.Column2, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                        </Grid>
+                        <Grid Margin="0,7,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,5,0"><TextBlock Text="ROI 角度 °" Style="{StaticResource FieldLabel}" /><TextBox TextChanged="RoiTextChanged" Text="{Binding Roi.Angle, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                            <CheckBox Grid.Column="1" Content="启用 ROI" IsChecked="{Binding Roi.Enabled}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                        </Grid>
+                        <TextBlock x:Name="RoiHelp" Text="也可用左图上方的「框选 ROI」拖拽选择。关闭 ROI 时检测整张图。" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,5,0,0" />
+                    </StackPanel>
+                </Border>
+                <StackPanel x:Name="GenericParameterPanel">
+                <TextBlock Text="算法参数" Style="{StaticResource SectionTitle}" />
+                <ItemsControl x:Name="ParameterItemsControl">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="0,0,0,9">
+                                <TextBlock Text="{Binding Definition.Label}" Style="{StaticResource FieldLabel}" />
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="选图…" Click="BrowseReference_Click" Margin="5,0,0,0">
+                                        <Button.Style><Style TargetType="Button" BasedOn="{StaticResource SmallButton}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers><DataTrigger Binding="{Binding Definition.Key}" Value="ReferenceImagePath"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+                                        </Style></Button.Style>
+                                    </Button>
+                                    <Grid>
+                                        <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding Definition.Description}"
+                                                 AutomationProperties.Name="{Binding Definition.Label}">
+                                            <TextBox.Style><Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                                <Style.Triggers><DataTrigger Binding="{Binding HasChoices}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers>
+                                            </Style></TextBox.Style>
+                                        </TextBox>
+                                        <ComboBox ItemsSource="{Binding Choices}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                  AutomationProperties.Name="{Binding Definition.Label}" MinHeight="28" MaxDropDownHeight="210"
+                                                  ToolTip="{Binding Definition.Description}">
+                                            <ComboBox.Style><Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers><DataTrigger Binding="{Binding HasChoices}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                    <Setter Property="SelectedValue" Value="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                                </DataTrigger></Style.Triggers>
+                                            </Style></ComboBox.Style>
+                                        </ComboBox>
+                                    </Grid>
+                                </DockPanel>
+                                <TextBlock Text="{Binding Definition.Description}" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                </StackPanel>
+                <Border x:Name="ResultPanel" Style="{StaticResource ParameterGroup}" Margin="0,5,0,10">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <TextBlock Text="本次抓取结果" Style="{StaticResource SectionTitle}" Margin="0" />
+                            <TextBlock Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontWeight="SemiBold" Margin="12,0,0,0" />
+                        </StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="118" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                                <RowDefinition /><RowDefinition /><RowDefinition />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="抓取数量" Style="{StaticResource FieldLabel}" Margin="0,0,0,4" />
+                            <TextBlock Grid.Column="1" Text="{Binding Count}" Margin="0,0,0,4" />
+                            <TextBlock Grid.Row="1" Text="总面积" Style="{StaticResource FieldLabel}" Margin="0,0,0,4" />
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Area}" Margin="0,0,0,4" />
+                            <TextBlock Grid.Row="2" Text="最大单个面积" Style="{StaticResource FieldLabel}" Margin="0,0,0,4" />
+                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding MaxArea}" Margin="0,0,0,4" />
+                            <TextBlock Grid.Row="3" Text="几何宽度" ToolTip="外接矩形的投影跨度。缺陷筛选采用含首尾像素的框宽，见下方检测值。" Style="{StaticResource FieldLabel}" Margin="0,0,0,4" />
+                            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Width}" Margin="0,0,0,4" />
+                            <TextBlock Grid.Row="4" Text="几何高度" ToolTip="外接矩形的投影跨度。缺陷筛选采用含首尾像素的框高，见下方检测值。" Style="{StaticResource FieldLabel}" Margin="0,0,0,4" />
+                            <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Height}" Margin="0,0,0,4" />
+                            <TextBlock Grid.Row="5" Text="中心位置" Style="{StaticResource FieldLabel}" Margin="0,0,0,4" />
+                            <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding Center}" Margin="0,0,0,4" />
+                            <TextBlock Grid.Row="6" Text="匹配分数" Style="{StaticResource FieldLabel}" Margin="0,0,0,4" />
+                            <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding Score}" Margin="0,0,0,4" />
+                        </Grid>
+                        <TextBlock Text="检测值" Style="{StaticResource FieldLabel}" Margin="0,8,0,4" />
+                        <TextBlock Text="{Binding Value}" TextWrapping="Wrap" />
+                        <TextBlock Text="判定说明" Style="{StaticResource FieldLabel}" Margin="0,8,0,4" />
+                        <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </Grid>
+</Window>

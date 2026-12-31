@@ -1,0 +1,34 @@
+# Build and IDE files
+.vs/
+.idea/
+[Bb]in/
+[Oo]bj/
+artifacts/
+publish*/
+TestResults/
+*.suo
+*.user
+*.pdb
+*.cache
+*.nupkg
+*_wpftmp.csproj
+# Workstation data and locally trained product models
+[Dd]ata/
+[Ee]xports/
+[Ll]ogs/
+*.roi.json
+*.zhworkspace.json
+*.zhcamera
+*.ocvmodel
+*.lvg
+*.db
+*.db-*
+*.sqlite*
+*.log
+*.bak*
+*.tmp
+*.lnk
+*.zip
+.env*
+*.pfx
+*.key

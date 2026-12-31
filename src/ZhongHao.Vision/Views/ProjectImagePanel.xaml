@@ -1,0 +1,123 @@
+<UserControl x:Class="ZhongHao.Vision.Views.ProjectImagePanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:cv="clr-namespace:LocVision.Imaging"
+             AutomationProperties.Name="运行图像">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,6">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="PickRunButton" Content="选图并运行…" Click="PickRun_Click" IsEnabled="False" ToolTipService.ShowOnDisabled="True"
+                        Style="{StaticResource SmallButton}" Margin="0,0,5,0" />
+                <Button x:Name="FitButton" Content="适应" Click="Fit_Click" IsEnabled="False"
+                        Style="{StaticResource SmallButton}" ToolTip="适应图像。滚轮缩放，拖动平移。" />
+                <Button x:Name="EnlargeButton" Content="大图" Margin="5,0,0,0" Style="{StaticResource SmallButton}"
+                        AutomationProperties.Name="切换运行图像大图" ToolTip="放大运行图像 (F11)" />
+            </StackPanel>
+            <TextBlock Text="运行图像" Style="{StaticResource SectionTitle}" Margin="0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        </DockPanel>
+        <Grid Grid.Row="1" Margin="0,0,0,6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="6" />
+                <ColumnDefinition Width="92" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ComboBox x:Name="NodeSelector" DisplayMemberPath="Label" SelectionChanged="SelectedNode_Changed"
+                      AutomationProperties.Name="运行图像节点" ToolTip="单击流程中的工具即可查看本次输出，也可以在这里选节点或跟随运行。" />
+            <ComboBox x:Name="ModeSelector" Grid.Column="2" DisplayMemberPath="Label" SelectedValuePath="Value"
+                      SelectionChanged="SelectedMode_Changed" AutomationProperties.Name="图像显示方式" />
+            <Button x:Name="LayersButton" Grid.Column="3" Content="图层" Click="Layers_Click" Margin="6,0,0,0"
+                    Style="{StaticResource SmallButton}" AutomationProperties.Name="选择叠加图层"
+                    ToolTip="将同一次采集的处理图、区域、拟合线和圆等标记叠加到原图。" />
+            <Popup x:Name="LayerPopup" Grid.Column="3" PlacementTarget="{Binding ElementName=PreviewView}"
+                   Placement="Left" HorizontalOffset="-6" StaysOpen="False" AllowsTransparency="True">
+                <Border Width="400" Padding="12" CornerRadius="7" Background="{DynamicResource CardBrush}"
+                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top">
+                            <DockPanel Margin="0,0,0,5">
+                                <Button x:Name="ClearLayersButton" DockPanel.Dock="Right" Content="清除勾选"
+                                        Click="ClearLayers_Click" Style="{StaticResource SmallButton}" />
+                                <Button x:Name="FollowMarksButton" DockPanel.Dock="Right" Content="勾选跟随标记" Margin="0,0,5,0"
+                                        Click="FollowMarks_Click" Style="{StaticResource SmallButton}" />
+                                <TextBlock Text="叠加图层" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"
+                                           Margin="0" />
+                            </DockPanel>
+                            <TextBlock x:Name="LayerSourceText" Style="{StaticResource MutedText}" Margin="0,0,0,7"
+                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                        </StackPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="270">
+                            <ItemsControl x:Name="LayerList" AutomationProperties.Name="同一次采集的节点图层">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="68" />
+                                                <ColumnDefinition Width="62" />
+                                                <ColumnDefinition Width="58" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding LayerName}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}"
+                                                       VerticalAlignment="Center" Margin="0,0,6,0" />
+                                            <CheckBox Grid.Column="1" Content="处理图" IsEnabled="{Binding CanShowProcessed}"
+                                                      IsChecked="{Binding ShowProcessed, Mode=TwoWay}" AutomationProperties.Name="{Binding ProcessedLabel}"
+                                                      ToolTip="{Binding ProcessedTip}" ToolTipService.ShowOnDisabled="True" />
+                                            <CheckBox Grid.Column="2" IsEnabled="{Binding CanShowRegion}"
+                                                      IsChecked="{Binding ShowRegion, Mode=TwoWay}" AutomationProperties.Name="{Binding RegionLabel}"
+                                                      ToolTip="{Binding RegionTip}" ToolTipService.ShowOnDisabled="True">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Ellipse Fill="{Binding RegionColor}" Width="7" Height="7" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                                    <TextBlock Text="区域" />
+                                                </StackPanel>
+                                            </CheckBox>
+                                            <CheckBox Grid.Column="3" Content="标记" IsEnabled="{Binding CanShowMarks}"
+                                                      IsChecked="{Binding ShowMarks, Mode=TwoWay}" AutomationProperties.Name="{Binding MarkLabel}"
+                                                      ToolTip="查看找线、找圆、定位轴和搜索框等轮廓。" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+            </Popup>
+        </Grid>
+        <Border Grid.Row="2" Background="Black" ClipToBounds="True" CornerRadius="4">
+            <Grid>
+                <cv:ImageViewport x:Name="PreviewView" Background="Black" PreviewMouseLeftButtonDown="Image_DoubleClick" ImageReady="PreviewView_Initialized"
+                                           MoveContent="True" ZoomContent="WheelForwardZoomsIn"
+                                           KeepAspectRatio="True" DoubleClickToFitContent="False" />
+                <TextBlock x:Name="EmptyMessage" Text="运行流程后显示图像。" Foreground="#DDE5EA" FontSize="13"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
+                           TextWrapping="Wrap" Margin="12,0" IsHitTestVisible="False" />
+            </Grid>
+        </Border>
+        <DockPanel x:Name="MeasureBar" Grid.Row="3" Margin="0,4,0,0" Visibility="Collapsed">
+            <Button x:Name="ReturnToLive" Content="跟随运行" DockPanel.Dock="Right" Click="ReturnToLive_Click"
+                    Padding="5,0" MinHeight="0" Height="23" Margin="5,0,0,0" Style="{StaticResource SmallButton}"/>
+            <Button x:Name="ToggleToolMask" Content="区域图" DockPanel.Dock="Right" Visibility="Collapsed" Click="ToggleToolMask_Click"
+                    Padding="5,0" MinHeight="0" Height="23" Margin="5,0,0,0" Style="{StaticResource SmallButton}"
+                    ToolTip="在本节点的分割区域和原图标记间切换"/>
+            <Button x:Name="AdjustCaliper" Content="调卡尺…" DockPanel.Dock="Right" Visibility="Collapsed" Click="AdjustCaliper_Click"
+                    Padding="5,0" MinHeight="0" Height="23" Margin="5,0,0,0" Style="{StaticResource SmallButton}" ToolTip="也可双击这张图调整卡尺"/>
+            <TextBlock x:Name="MeasureState" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+        </DockPanel>
+        <DockPanel Grid.Row="4" Margin="0,4,0,0">
+            <Button x:Name="CompareSourceButton" Content="看原图" DockPanel.Dock="Right" Visibility="Collapsed"
+                    Click="CompareSource_Click" Margin="5,0,0,0" Padding="5,0" MinHeight="0" Height="22" Style="{StaticResource SmallButton}"
+                    ToolTip="在本节点的实际输出和同一次采集的原图间切换。相同尺寸时保留放大位置。"/>
+            <Button x:Name="ToggleMarksButton" Content="查看标记" DockPanel.Dock="Right" Visibility="Collapsed"
+                    Click="ToggleMarks_Click" Padding="5,0" MinHeight="0" Height="22" Margin="5,0,0,0"
+                    Style="{StaticResource SmallButton}" ToolTip="查看当前节点的缺陷框、测量线等标记。再次点击返回原图叠加，保留已勾选的图层。" />
+            <TextBlock x:Name="SourceText" Style="{StaticResource MutedText}" TextTrimming="CharacterEllipsis"
+                       VerticalAlignment="Center" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+        </DockPanel>
+    </Grid>
+</UserControl>

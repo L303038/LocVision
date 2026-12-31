@@ -1,0 +1,129 @@
+<Window x:Class="ZhongHao.Vision.Views.FlowVariableBindingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:ZhongHao.Vision.Views"
+        Title="节点输入和输出变量" Width="790" Height="640" MinWidth="600" MinHeight="490"
+        Icon="{StaticResource ProductLogo}" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Window.Resources>
+        <local:WorkflowChoiceLabel x:Key="InputCaption" />
+        <local:WorkflowChoiceLabel x:Key="OutputCaption" />
+        <local:WorkflowChoiceLabel x:Key="VariableCaption" />
+        <DataTemplate x:Key="InputOption">
+            <TextBlock Text="{Binding Converter={StaticResource InputCaption}}" />
+        </DataTemplate>
+        <DataTemplate x:Key="OutputOption">
+            <TextBlock Text="{Binding Converter={StaticResource OutputCaption}}" />
+        </DataTemplate>
+        <DataTemplate x:Key="VariableOption">
+            <TextBlock Text="{Binding Converter={StaticResource VariableCaption}}" />
+        </DataTemplate>
+    </Window.Resources>
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,6">
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <Button x:Name="AddInputButton" Content="添加输入" Click="AddInput_Click" Style="{StaticResource SmallButton}" Margin="0,0,6,0" />
+                <Button Content="删除所选" Click="RemoveInput_Click" Style="{StaticResource SmallButton}" />
+            </StackPanel>
+            <StackPanel Margin="0,0,10,0">
+                <TextBlock Text="输入参数" FontWeight="SemiBold" />
+                <TextBlock x:Name="InputHint" TextWrapping="Wrap" Style="{StaticResource MutedText}" Margin="0,3,0,0" />
+            </StackPanel>
+        </DockPanel>
+        <DataGrid x:Name="InputGrid" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="False"
+                  SelectionMode="Single" RowHeaderWidth="0" AutomationProperties.Name="节点输入参数" GotKeyboardFocus="Field_Focused">
+            <DataGrid.Columns>
+                <DataGridTemplateColumn Header="参数名" Width="2*">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <ComboBox IsEditable="True" IsTextSearchEnabled="False" AutomationProperties.Name="输入参数名"
+                                      ItemTemplate="{StaticResource InputOption}" MaxDropDownHeight="285"
+                                      ToolTip="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource InputCaption}}"
+                                      ItemsSource="{Binding InputNames, RelativeSource={RelativeSource AncestorType=Window}}"
+                                      Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="来源" Width="135">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <ComboBox SelectedValuePath="Value" DisplayMemberPath="Title" AutomationProperties.Name="输入来源"
+                                      ItemsSource="{Binding Sources, RelativeSource={RelativeSource AncestorType=Window}}"
+                                      SelectedValue="{Binding Source, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="固定值、模板或变量名" Width="4*">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <TextBox x:Name="Literal" Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="输入固定值" />
+                                <ComboBox x:Name="FromVariable" IsEditable="True" IsTextSearchEnabled="False" Visibility="Collapsed"
+                                          ItemTemplate="{StaticResource VariableOption}" MaxDropDownHeight="285"
+                                          ToolTip="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource VariableCaption}}"
+                                          ItemsSource="{Binding InputVariables, RelativeSource={RelativeSource AncestorType=Window}}"
+                                          Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="输入变量" />
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Source}" Value="Variable">
+                                    <Setter TargetName="Literal" Property="Visibility" Value="Collapsed" />
+                                    <Setter TargetName="FromVariable" Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+            </DataGrid.Columns>
+        </DataGrid>
+        <DockPanel Grid.Row="2" Margin="0,13,0,6">
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <Button x:Name="AddOutputButton" Content="添加输出" Click="AddOutput_Click" Style="{StaticResource SmallButton}" Margin="0,0,6,0" />
+                <Button Content="删除所选" Click="RemoveOutput_Click" Style="{StaticResource SmallButton}" />
+            </StackPanel>
+            <StackPanel Margin="0,0,10,0">
+                <TextBlock Text="输出到流程变量" FontWeight="SemiBold" />
+                <TextBlock x:Name="OutputHint" TextWrapping="Wrap" Style="{StaticResource MutedText}" Margin="0,3,0,0" />
+            </StackPanel>
+        </DockPanel>
+        <DataGrid x:Name="OutputGrid" Grid.Row="3" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="False"
+                  SelectionMode="Single" RowHeaderWidth="0" AutomationProperties.Name="节点输出变量" GotKeyboardFocus="Field_Focused">
+            <DataGrid.Columns>
+                <DataGridTemplateColumn Header="节点输出字段" Width="*">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <ComboBox IsEditable="True" IsTextSearchEnabled="False" AutomationProperties.Name="节点输出字段"
+                                      ItemTemplate="{StaticResource OutputOption}" MaxDropDownHeight="305"
+                                      ToolTip="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource OutputCaption}}"
+                                      ItemsSource="{Binding OutputNames, RelativeSource={RelativeSource AncestorType=Window}}"
+                                      Text="{Binding Source, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="选择变量或输入新局部变量名" Width="*">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <ComboBox IsEditable="True" IsTextSearchEnabled="False" AutomationProperties.Name="输出目标变量"
+                                      ItemTemplate="{StaticResource VariableOption}" MaxDropDownHeight="285"
+                                      ToolTip="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource VariableCaption}}"
+                                      ItemsSource="{Binding OutputVariables, RelativeSource={RelativeSource AncestorType=Window}}"
+                                      Text="{Binding Variable, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+            </DataGrid.Columns>
+        </DataGrid>
+        <DockPanel Grid.Row="4" Margin="0,12,0,0">
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <Button Content="取消" IsCancel="True" Margin="0,0,8,0" />
+                <Button x:Name="ApplyButton" Content="应用" IsDefault="True" Click="Apply_Click" Style="{StaticResource PrimaryButton}" />
+            </StackPanel>
+            <TextBlock x:Name="Feedback" TextWrapping="Wrap" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Center" />
+        </DockPanel>
+    </Grid>
+</Window>

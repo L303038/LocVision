@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PlatformTarget>x64</PlatformTarget>
+    <Platforms>x64</Platforms>
+    <Product>LocVison</Product>
+    <AssemblyName>$(Product)</AssemblyName>
+    <RootNamespace>ZhongHao.Vision</RootNamespace>
+    <ApplicationIcon>Assets\ZhongHao.Vision.ico</ApplicationIcon>
+    <Version>1.1.1</Version>
+    <Company>ZhongHao Vision</Company>
+    <Description>基于 OpenCV 的工业视觉检测上位机</Description>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <DebugSymbols Condition="'$(Configuration)' == 'Release'">false</DebugSymbols>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="OpenCvSharp4" Version="4.14.0.20261127" />
+    <PackageReference Include="OpenCvSharp4.runtime.win.slim" Version="4.14.0.20261127" />
+    <PackageReference Include="ZXing.Net" Version="0.16.11" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
+    <Resource Include="Assets\zhonghao-logo.png" />
+    <None Update="Assets\ZhongHao.Vision.ico" TargetPath="$(AssemblyName).ico" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="Assets\Ocr\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="ThirdParty\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="Help\workflow.html" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="Help\tools.html" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- Native import libraries are for C++ linkers. The desktop application uses DLLs. -->
+  <Target Name="ExcludeNativeImportLibraries" AfterTargets="ComputeFilesToPublish">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Extension)' == '.lib'" />
+    </ItemGroup>
+  </Target>
+</Project>

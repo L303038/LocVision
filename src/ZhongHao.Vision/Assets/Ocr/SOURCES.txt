@@ -1,0 +1,14 @@
+PaddleOCR text-line recognizer and vocabulary
+PP-OCRv5_mobile_rec_onnx, revision ed152b8b495f84de93cda5709d768548a9127622
+https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_rec_onnx
+The unmodified ONNX model is distributed as paddle-rec.onnx. The ordered
+character list is extracted from its inference.yml as paddle-characters.json.
+See PaddleOCR-LICENSE.txt for Apache 2.0 license terms.
+
+Locally trained single-character recognizer
+industrial-glyphs.bin contains 63,184 foreground shape prototypes for 15,796
+unique characters, learned from rendered text. Training uses Noto
+Sans SC and Noto Serif SC in weights 400 and 700. Font files are used during
+training only. See the accompanying OFL files.
+https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/notosanssc
+https://github.com/google/fonts/tree/5026800714d07231937d92eb4cceabf06e05d74e/ofl/notoserifsc

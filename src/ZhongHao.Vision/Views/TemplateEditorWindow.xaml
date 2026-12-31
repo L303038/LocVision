@@ -1,0 +1,212 @@
+<Window x:Class="ZhongHao.Vision.Views.TemplateEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:ZhongHao.Vision"
+        xmlns:cv="clr-namespace:LocVision.Imaging"
+        Title="产品模板训练与预处理" Width="1160" Height="820" MinWidth="920" MinHeight="535"
+        WindowStartupLocation="CenterOwner">
+    <Grid Margin="10">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="400" /></Grid.ColumnDefinitions>
+        <Border Style="{StaticResource Card}" Padding="0" Margin="0,0,10,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="36" /><RowDefinition Height="*" />
+                    <RowDefinition Height="36" /><RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"><TextBlock Text="模板框选与匹配预览 · 青色=模板区域 / 红色=掩膜 / 绿色=匹配轮廓" Foreground="{DynamicResource MutedBrush}" Margin="12,0" VerticalAlignment="Center" /></Border>
+                <cv:ImageViewport x:Name="PreviewView" Grid.Row="1" ImageReady="PreviewView_ImageReady" MoveContent="False" Background="Black" />
+                <TextBlock x:Name="EmptyPreview" Grid.Row="1" Text="请导入一张模板图片" HorizontalAlignment="Center"
+                           VerticalAlignment="Center" Foreground="White" IsHitTestVisible="False" />
+                <Border Grid.Row="2" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+                    <DockPanel Margin="12,0">
+                        <CheckBox x:Name="ContourOnlyBox" DockPanel.Dock="Right" Content="只看轮廓" VerticalAlignment="Center"
+                                  Checked="ContourOnly_Changed" Unchecked="ContourOnly_Changed" />
+                        <TextBlock Text="轮廓提取预览" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" />
+                    </DockPanel>
+                </Border>
+                <cv:ImageViewport x:Name="ContourView" Grid.Row="3" ImageReady="ContourView_ImageReady" MoveContent="False" Background="Black" />
+                <TextBlock x:Name="ContourFeedback" Grid.Row="4" Text="导入模板图片并框选后查看轮廓。"
+                           Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="12,6" />
+            </Grid>
+        </Border>
+        <DockPanel Grid.Column="1">
+            <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+                <StackPanel>
+                    <TextBlock x:Name="TemplateFeedback" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,7" />
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <Button x:Name="TrainButton" Content="训练并保存模板" Click="Train_Click" Style="{StaticResource PrimaryButton}" Height="36" Padding="6,3" />
+                        <Button x:Name="PreviewButton" Grid.Column="1" Content="匹配本图" Click="Preview_Click" Margin="5,0,0,0" Padding="7,3" />
+                        <Button x:Name="CompleteTemplateButton" Grid.Column="2" Content="完成" Click="Close_Click" Margin="5,0,0,0" Padding="7,3" />
+                        <Button x:Name="CancelTemplateButton" Grid.Column="3" Content="取消" IsCancel="True" Margin="5,0,0,0" Padding="7,3"
+                                ToolTip="放弃未保存的修改。已点击「训练并保存模板」的内容保留。" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                <Border Style="{StaticResource ParameterGroup}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <Button Content="导入模板图片…" Click="Import_Click" HorizontalAlignment="Left" />
+                        <TextBlock x:Name="SourceInfo" Text="尚未导入模板图片" TextWrapping="Wrap" Margin="0,6,0,0" />
+                        <TextBlock Text="每次只导入一张。更换后需重新框选和训练。"
+                                   Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border x:Name="RegionSection" Style="{StaticResource ParameterGroup}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,5">
+                            <Button x:Name="SuggestRegionButton" Content="添加建议区" Click="SuggestRegion_Click" DockPanel.Dock="Right"
+                                    ToolTip="按当前通道和轮廓筛选值寻找整张图上的显著边缘，保留原有选区和掩膜。核对后再训练。" />
+                            <TextBlock Text="模板框选区域" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBlock Text="在良品图上框选每件产品都有的清晰边缘。可添加多个矩形，或将易变化的位置设为掩膜。" Style="{StaticResource MutedText}" TextWrapping="Wrap" />
+                        <ListBox x:Name="RegionList" Height="108" Margin="0,6,0,0"
+                                 ItemsSource="{Binding Template.Regions}" SelectionChanged="RegionList_SelectionChanged">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Margin="2">
+                                        <TextBlock Text="{Binding KindText}" Width="92" Foreground="{DynamicResource AccentBrush}" />
+                                        <TextBlock Text="{Binding SizeText}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <Button x:Name="RoiButton" Content="框选模板区域" Click="Roi_Click" Width="118" Margin="0,0,6,0" />
+                            <Button x:Name="ToggleMaskButton" Content="设为掩膜" Click="ToggleMask_Click" Width="104" Margin="0,0,6,0" IsEnabled="False" />
+                            <Button x:Name="DeleteRegionButton" Content="删除所选" Click="DeleteRegion_Click" Width="76" IsEnabled="False" />
+                        </StackPanel>
+                        <TextBlock Text="点击“框选模板区域”后在左图拖拽新建；直接拖动已有框可移动，拖动角点或边可缩放。" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,5,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="ContourSection" Style="{StaticResource ParameterGroup}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Text="轮廓筛选" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="强边阈值" Style="{StaticResource FieldLabel}" />
+                        <DockPanel Margin="0,4,0,8">
+                            <TextBox DockPanel.Dock="Right" Width="58" Margin="8,0,0,0"
+                                     Text="{local:NumberBinding Template.Contrast}" />
+                            <Slider Minimum="0" Maximum="255" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center"
+                                    Value="{Binding Template.Contrast, Mode=TwoWay}" ToolTip="调高可去掉较弱的纹理和反光边缘。" />
+                        </DockPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,6,0">
+                                <TextBlock Text="弱边阈值（0 = 关闭）" Style="{StaticResource FieldLabel}" />
+                                <TextBox x:Name="WeakEdgeBox" Text="{local:NumberBinding Template.WeakEdgeThreshold}"
+                                         ToolTip="保留与强边相连、且达到此阈值的弱边，适合补齐断续轮廓。" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="最小轮廓点数（0 = 不滤）" Style="{StaticResource FieldLabel}" />
+                                <TextBox Text="{local:NumberBinding Template.MinContourSize}"
+                                         ToolTip="滤掉点数过少的连通边缘，减少孤立短线和杂点。" />
+                            </StackPanel>
+                        </Grid>
+                        <Button x:Name="EstimateEdgesButton" Content="自动估算筛选值" Click="EstimateEdges_Click" HorizontalAlignment="Left" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+
+                    <Expander x:Name="PreprocessSection" Header="图像通道与预处理" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,10">
+                <StackPanel x:Name="PreprocessHost">
+                    <TextBlock Text="参与训练与检测的通道" Style="{StaticResource FieldLabel}" />
+                    <ComboBox x:Name="ChannelBox" Height="30" SelectedValuePath="Tag" SelectedValue="{Binding Preprocess.Channel}">
+                        <ComboBoxItem Content="灰度" Tag="Gray" />
+                        <ComboBoxItem Content="红色 R" Tag="R" />
+                        <ComboBoxItem Content="绿色 G" Tag="G" />
+                        <ComboBoxItem Content="蓝色 B" Tag="B" />
+                        <ComboBoxItem Content="自定义 RGB 加权" Tag="Custom" />
+                        <ComboBoxItem Content="自定义 RGB 差分" Tag="SignedCustom" />
+                    </ComboBox>
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,5,0"><TextBlock Text="R 权重" Style="{StaticResource FieldLabel}" /><TextBox Text="{local:NumberBinding Preprocess.RedWeight}" /></StackPanel>
+                        <StackPanel Grid.Column="1" Margin="0,0,5,0"><TextBlock Text="G 权重" Style="{StaticResource FieldLabel}" /><TextBox Text="{local:NumberBinding Preprocess.GreenWeight}" /></StackPanel>
+                        <StackPanel Grid.Column="2"><TextBlock Text="B 权重" Style="{StaticResource FieldLabel}" /><TextBox Text="{local:NumberBinding Preprocess.BlueWeight}" /></StackPanel>
+                    </Grid>
+                    <TextBlock Text="RGB 差分支持负权重。若要突出红色相对绿色的差异，可填 R=1、G=-1、B=0。" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,5,0,8" />
+                    <Border x:Name="PreprocessPanel" IsEnabled="False">
+                        <StackPanel>
+                            <CheckBox Content="中值滤波" IsChecked="{Binding Preprocess.UseMedian}" />
+                            <Grid Margin="0,4,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,5,0"><TextBlock Text="中值半径" Style="{StaticResource FieldLabel}" /><TextBox Text="{local:NumberBinding Preprocess.MedianRadius}" /></StackPanel>
+                                <StackPanel Grid.Column="1"><TextBlock Text="高斯核 0/3/5/7/9" Style="{StaticResource FieldLabel}" /><TextBox Text="{local:NumberBinding Preprocess.GaussSize}" /></StackPanel>
+                            </Grid>
+                            <CheckBox Content="均值滤波" IsChecked="{Binding Preprocess.UseMean}" />
+                            <Grid Margin="0,4,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,5,0"><TextBlock Text="均值核" Style="{StaticResource FieldLabel}" /><TextBox Text="{local:NumberBinding Preprocess.MeanMask}" /></StackPanel>
+                                <StackPanel Grid.Column="1"><TextBlock Text="强调因子" Style="{StaticResource FieldLabel}" /><TextBox Text="{local:NumberBinding Preprocess.EmphasizeFactor}" /></StackPanel>
+                            </Grid>
+                            <CheckBox Content="Emphasize 边缘增强" IsChecked="{Binding Preprocess.UseEmphasize}" />
+                            <Grid Margin="0,4,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,5,0"><TextBlock Text="增强核" Style="{StaticResource FieldLabel}" /><TextBox Text="{local:NumberBinding Preprocess.EmphasizeMask}" /></StackPanel>
+                                <StackPanel Grid.Column="1"><TextBlock Text="对比度系数" Style="{StaticResource FieldLabel}" /><TextBox Text="{local:NumberBinding Preprocess.Contrast}" /></StackPanel>
+                            </Grid>
+                            <TextBlock Text="亮度偏移" Style="{StaticResource FieldLabel}" Margin="0,7,0,5" />
+                            <TextBox Text="{local:NumberBinding Preprocess.Brightness}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                    </Expander>
+                    <Expander x:Name="MatchSection" Header="形状匹配参数" Foreground="{DynamicResource TextBrush}">
+                        <StackPanel Margin="0,8,0,0">
+                <TextBlock Text="极性（明暗方向）" Style="{StaticResource FieldLabel}" />
+                <ComboBox x:Name="PolarityBox" Height="30" SelectedValuePath="Tag" SelectedValue="{Binding Template.Polarity}">
+                    <ComboBoxItem Content="严格（use_polarity）" Tag="use_polarity" />
+                    <ComboBoxItem Content="全局不变（ignore_global_polarity，换图明暗反转时使用）" Tag="ignore_global_polarity" />
+                </ComboBox>
+                <TextBlock Text="修改极性后需重新训练模板。" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,5,0,8" />
+                <TextBlock Text="最低分数" Style="{StaticResource FieldLabel}" />
+                <TextBox x:Name="MinimumScoreBox" Text="{local:NumberBinding Template.MinScore}" />
+                <Grid Margin="0,7,0,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,5,0"><TextBlock Text="匹配起始角度 °" Style="{StaticResource FieldLabel}" /><TextBox Text="{local:NumberBinding Template.AngleStart}" /></StackPanel>
+                    <StackPanel Grid.Column="1"><TextBlock Text="匹配角度范围 °" Style="{StaticResource FieldLabel}" /><TextBox Text="{local:NumberBinding Template.AngleExtent}" /></StackPanel>
+                </Grid>
+                <CheckBox x:Name="RefineBox" Content="未命中时在原范围内精细重试" IsChecked="{Binding Template.RefineOnMiss, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,0,0" />
+                <TextBlock Text="先在缩小图中寻找候选，再按原图核分，保留最低分数与位置限制。" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                <CheckBox x:Name="FallbackBox" Content="仍未命中时放宽到 ±180° 重试" IsChecked="{Binding Template.FallbackToFullAngle, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,0,0" />
+                <TextBlock Text="若必须严格限制角度，请关闭放宽角度重试。" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,5,0,0" />
+                <Grid Margin="0,9,0,2"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBlock Text="轮廓容差" Style="{StaticResource FieldLabel}"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Template.ContourTolerance, StringFormat={}{0} px}" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
+                </Grid>
+                <Slider Minimum="0" Maximum="32" TickFrequency="1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True"
+                        Value="{Binding Template.ContourTolerance, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="轮廓容差"/>
+                <TextBlock Text="0 为刚性匹配。轮廓略有变形时从 2～4 px 试起。容差大时请用不合格样本复核，防止误匹配。" Style="{StaticResource MutedText}" TextWrapping="Wrap"/>
+                <CheckBox Content="允许部分轮廓超出图像边缘" IsChecked="{Binding Template.AllowBorder}" Margin="0,6,0,0"/>
+                <TextBlock Text="匹配耗时上限 ms（0 不限）" Style="{StaticResource FieldLabel}" Margin="0,7,0,3"/>
+                <TextBox Text="{local:NumberBinding Template.MatchBudgetMs}" ToolTip="匹配与重试共用上限，超时将返回未检。实际耗时还包括图像读取、预处理和绘制。"/>
+                <Grid Margin="0,7,0,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,5,0"><TextBlock Text="最小对比度" Style="{StaticResource FieldLabel}" /><TextBox x:Name="MinContrastBox" Text="{local:NumberBinding Template.MinContrast}" /></StackPanel>
+                    <StackPanel Grid.Column="1"><TextBlock Text="最大匹配数" Style="{StaticResource FieldLabel}" /><TextBox Text="{local:NumberBinding Template.NumMatches}" /></StackPanel>
+                </Grid>
+                <Grid Margin="0,7,0,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,5,0"><TextBlock Text="金字塔层数（0=自动）" Style="{StaticResource FieldLabel}" /><TextBox x:Name="NumLevelsBox" Text="{local:NumberBinding Template.NumLevels}" /></StackPanel>
+                    <StackPanel Grid.Column="1"><TextBlock Text="最大重叠系数 0~1" Style="{StaticResource FieldLabel}" /><TextBox Text="{local:NumberBinding Template.MaxOverlap}" /></StackPanel>
+                </Grid>
+                <TextBlock Text="相对训练位置的搜索范围（±像素）" Style="{StaticResource FieldLabel}" Margin="0,7,0,0" />
+                <TextBox Text="{local:NumberBinding Template.SearchMargin}" ToolTip="固定工位可限制模板中心的搜索范围，避免匹配到附近的重复特征。设为 0 时搜索整图。" />
+                <TextBlock Text="亚像素精度" Style="{StaticResource FieldLabel}" Margin="0,7,0,0" />
+                <ComboBox x:Name="SubPixelBox" Height="30" SelectedValuePath="Tag" SelectedValue="{Binding Template.SubPixel}">
+                    <ComboBoxItem Content="最小二乘（least_squares）" Tag="least_squares" />
+                    <ComboBoxItem Content="高精度最小二乘（least_squares_high）" Tag="least_squares_high" />
+                    <ComboBoxItem Content="超高精度最小二乘（least_squares_very_high）" Tag="least_squares_very_high" />
+                    <ComboBoxItem Content="插值（interpolation）" Tag="interpolation" />
+                    <ComboBoxItem Content="不启用（none）" Tag="none" />
+                </ComboBox>
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </Grid>
+</Window>

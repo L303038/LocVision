@@ -1,0 +1,103 @@
+<UserControl x:Class="ZhongHao.Vision.Views.ModbusPanel" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Foreground="{DynamicResource TextBrush}" FontSize="13" Background="{DynamicResource WindowBrush}">
+ <UserControl.Resources><ResourceDictionary Source="../Styles/OperatorTheme.xaml"/></UserControl.Resources>
+ <Grid Margin="18,12,18,12">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <DockPanel Margin="0,0,0,12">
+   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+    <Button x:Name="SimulateButton" AutomationProperties.Name="离线模拟" Style="{StaticResource Action}" Margin="0,0,8,0" Click="Simulate_Click" ><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE768;" Style="{StaticResource Icon}"/><TextBlock Text="离线模拟"/></StackPanel></Button>
+    <Button x:Name="ConnectButton" AutomationProperties.Name="连接 PLC" Style="{StaticResource Primary}" Margin="0,0,8,0" Click="Connect_Click" ><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE839;" Style="{StaticResource Icon}"/><TextBlock x:Name="ConnectLabel" Text="连接 PLC"/></StackPanel></Button>
+    <Button x:Name="DisconnectButton" AutomationProperties.Name="断开" Style="{StaticResource Action}" Margin="0" Click="Disconnect_Click" IsEnabled="False"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE71A;" Style="{StaticResource Icon}"/><TextBlock x:Name="DisconnectLabel" Text="断开"/></StackPanel></Button>
+   </StackPanel>
+   <TextBlock Text="I/O 控制" FontSize="21" FontWeight="SemiBold"/>
+   <Border DockPanel.Dock="Left" Margin="16,3,15,3" VerticalAlignment="Center" Background="{DynamicResource SelectedBrush}" Padding="9,4" CornerRadius="4"><TextBlock Text="Modbus TCP" Foreground="{DynamicResource AccentBrush}"/></Border>
+   <TextBlock x:Name="StateText" Style="{StaticResource Subtle}" Text="未连接" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
+  </DockPanel>
+  <Border Style="{StaticResource Block}" Grid.Row="1" Margin="0,0,0,10" Padding="14,10">
+   <StackPanel>
+    <DockPanel Margin="0,0,0,9">
+     <Button DockPanel.Dock="Right" Content="多台 PLC 连接…" x:Name="ManagePlcs" Click="ManagePlcs_Click" Margin="8,0,0,0"/>
+     <TextBlock Text="连接来源" Style="{StaticResource Subtle}" Margin="0,0,9,0"/>
+     <ComboBox Width="160" x:Name="SourceBox" SelectionChanged="Source_Changed" AutomationProperties.Name="连接来源" SelectedIndex="0">
+      <ComboBoxItem Content="独立直连"/><ComboBoxItem Content="复用通信"/>
+     </ComboBox>
+     <TextBlock x:Name="SourceHint" Margin="12,0,0,0" Style="{StaticResource Subtle}" TextWrapping="Wrap"/>
+    </DockPanel>
+   <Grid x:Name="Endpoint">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <StackPanel x:Name="HostField" Grid.Column="0" Margin="0,0,12,0"><TextBlock Style="{StaticResource Subtle}" Text="PLC 主机名或 IP" Margin="0,0,0,5"/><TextBox x:Name="HostBox" Style="{StaticResource IoField}" AutomationProperties.Name="PLC 主机名或 IP"/></StackPanel>
+<StackPanel x:Name="PortField" Grid.Column="1" Margin="0,0,12,0"><TextBlock Style="{StaticResource Subtle}" Text="端口" Margin="0,0,0,5"/><TextBox x:Name="PortBox" Style="{StaticResource IoField}" AutomationProperties.Name="端口"/></StackPanel>
+    <StackPanel x:Name="SharedField" Grid.ColumnSpan="2" Margin="0,0,12,0" Visibility="Collapsed">
+      <TextBlock Text="在线 Modbus TCP 连接 · 可多选" Style="{StaticResource Subtle}" Margin="0,0,0,4"/>
+      <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="82" MinHeight="30"><WrapPanel x:Name="PeerChecks"/></ScrollViewer>
+    </StackPanel>
+<StackPanel Grid.Column="2" Margin="0,0,12,0"><TextBlock x:Name="UnitLabel" Style="{StaticResource Subtle}" Text="单元 ID" Margin="0,0,0,5"/><TextBox x:Name="UnitBox" Style="{StaticResource IoField}" AutomationProperties.Name="单元 ID"/></StackPanel>
+<StackPanel Grid.Column="3" Margin="0,0,12,0"><TextBlock Style="{StaticResource Subtle}" Text="轮询间隔 (ms)" Margin="0,0,0,5"/><TextBox x:Name="IntervalBox" Style="{StaticResource IoField}" AutomationProperties.Name="轮询间隔 (ms)"/></StackPanel>
+    <CheckBox x:Name="AutoReconnect" Grid.Column="4" Content="断线重连" Foreground="{DynamicResource TextBrush}" Margin="5,20,12,0" VerticalAlignment="Center"/>
+    <Button x:Name="SaveEndpoint" Grid.Column="5" Content="保存设置" VerticalAlignment="Bottom" Click="Save_Click"/>
+   </Grid>
+   <DockPanel x:Name="WatchBar" Margin="0,9,0,0" Visibility="Collapsed">
+    <TextBlock Text="查看和操作" Style="{StaticResource Subtle}" Margin="0,0,9,0"/>
+    <ComboBox x:Name="WatchBox" MinWidth="275" MaxWidth="440" SelectionChanged="Watch_Changed" AutomationProperties.Name="当前操作 PLC"/>
+    <TextBlock Text="多台同时轮询。仅向选中设备写入，切换设备后重新锁定。" Margin="12,0,0,0" Style="{StaticResource Subtle}" TextWrapping="Wrap"/>
+   </DockPanel>
+   </StackPanel>
+  </Border>
+  <Grid x:Name="LivePane" Grid.Row="2">
+   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+   <DockPanel Margin="0,0,0,10">
+    <Button DockPanel.Dock="Right" x:Name="EditButton" Click="Edit_Click" Content="编辑点位与显示名称"/>
+    <CheckBox DockPanel.Dock="Right" x:Name="Arm" Content="允许手动输出" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" IsEnabled="False" Margin="8,0,16,0"/>
+    <TextBlock x:Name="MapHint" Text="示例点表 · 地址从 0 起算，寄存器位为 0–15。请先按现场点表修改。" Style="{StaticResource Subtle}"/>
+   </DockPanel>
+   <Grid Grid.Row="1">
+    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <Border Grid.Column="0" Style="{StaticResource Block}" Padding="12,0,12,10">
+     <DockPanel>
+      <DockPanel DockPanel.Dock="Top" Height="45">
+       <TextBlock x:Name="InputsCounter" DockPanel.Dock="Right" Style="{StaticResource Subtle}" Text="只读"/>
+       <TextBlock Text="输入监视" Style="{StaticResource Section}"/>
+      </DockPanel>
+      <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Inputs"/></ScrollViewer>
+     </DockPanel>
+    </Border>
+<Border Grid.Column="2" Style="{StaticResource Block}" Padding="12,0,12,10">
+     <DockPanel>
+      <DockPanel DockPanel.Dock="Top" Height="45">
+       <TextBlock x:Name="OutputsCounter" DockPanel.Dock="Right" Style="{StaticResource Subtle}" Text="默认锁定"/>
+       <TextBlock Text="输出控制" Style="{StaticResource Section}"/>
+      </DockPanel>
+      <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Outputs"/></ScrollViewer>
+     </DockPanel>
+    </Border>
+   </Grid>
+  </Grid>
+  <Border Style="{StaticResource Block}" Grid.Row="2" x:Name="EditPane" Visibility="Collapsed" Padding="15">
+   <DockPanel>
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+     <Button DockPanel.Dock="Right" x:Name="FinishButton" Style="{StaticResource Primary}" Content="保存点表" Click="Save_Click"/>
+     <Button DockPanel.Dock="Right" Content="取消" Margin="0,0,8,0" Click="Cancel_Click"/>
+     <Button DockPanel.Dock="Right" Content="＋  新增点位" Margin="0,0,8,0" x:Name="AddButton" Click="Add_Click"/>
+     <TextBlock Text="点位映射" Style="{StaticResource Section}"/>
+     <TextBlock Text="地址从 0 起算。按位写用 FC22，整字写用 FC06（0–65535）。" Margin="14,0" Style="{StaticResource Subtle}" TextWrapping="Wrap"/>
+    </DockPanel>
+    <Grid DockPanel.Dock="Top" Margin="7,0,22,6">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="45"/><ColumnDefinition Width="1.6*"/><ColumnDefinition Width="1.3*"/><ColumnDefinition Width="1*"/><ColumnDefinition Width="90"/><ColumnDefinition Width="100"/><ColumnDefinition Width="60"/></Grid.ColumnDefinitions>
+     <TextBlock Grid.Column="0" Text="序号" Style="{StaticResource Subtle}"/>
+<TextBlock Grid.Column="1" Text="上位机显示名称" Style="{StaticResource Subtle}"/>
+<TextBlock Grid.Column="2" Text="Modbus 数据区" Style="{StaticResource Subtle}"/>
+<TextBlock Grid.Column="3" Text="地址 (0–65535)" Style="{StaticResource Subtle}"/>
+<TextBlock Grid.Column="4" Text="位 (0–15)" Style="{StaticResource Subtle}"/>
+<TextBlock Grid.Column="5" Text="允许写入" Style="{StaticResource Subtle}"/>
+<TextBlock Grid.Column="6" Text="操作" Style="{StaticResource Subtle}"/>
+    </Grid>
+    <ScrollViewer x:Name="EditorsScroll" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Editors"/></ScrollViewer>
+   </DockPanel>
+  </Border>
+  <Border Grid.Row="3" Style="{StaticResource Block}" Padding="13,9" Margin="0,10,0,0">
+   <DockPanel><TextBlock DockPanel.Dock="Right" x:Name="ReadTime" Style="{StaticResource Subtle}" Margin="10,0,0,0"/>
+    <TextBlock x:Name="Feedback" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource MutedBrush}" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}" Text="仅监视时不会写入。输出须在点表开放、解锁并确认，断开后不会重发。"/>
+   </DockPanel>
+  </Border>
+ </Grid>
+</UserControl>

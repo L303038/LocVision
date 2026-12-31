@@ -1,0 +1,653 @@
+<Window x:Class="ZhongHao.Vision.Views.ProjectWorkflowWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:ZhongHao.Vision"
+        xmlns:views="clr-namespace:ZhongHao.Vision.Views"
+        Title="项目流程" Icon="{StaticResource ProductLogo}" Width="1430" Height="860"
+        MinWidth="1010" MinHeight="550" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        PreviewKeyDown="Window_PreviewKeyDown">
+    <Window.Resources>
+        <Style x:Key="PaletteRow" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+            <Setter Property="Padding" Value="4,2"/>
+            <Setter Property="Margin" Value="0"/>
+        </Style>
+        <Style x:Key="WorkflowPort" TargetType="Button" BasedOn="{StaticResource SmallButton}">
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+        <DataTemplate x:Key="PaletteItem">
+            <Grid Margin="0,2">
+                <Grid.ToolTip><StackPanel MaxWidth="315"><TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontWeight="SemiBold"/><TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Margin="0,4,0,0"/></StackPanel></Grid.ToolTip>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="33" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Width="25" Height="25" Margin="0,0,8,0" CornerRadius="6"
+                        VerticalAlignment="Center" Background="{DynamicResource HoverBrush}">
+                    <TextBlock Text="{Binding Glyph}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
+                </Border>
+                <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold"
+                           TextTrimming="CharacterEllipsis" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="PaletteGroup">
+            <TextBlock Text="{Binding Name}" Foreground="{DynamicResource MutedBrush}"
+                       FontWeight="SemiBold" FontSize="11" Margin="4,10,0,3" />
+        </DataTemplate>
+    </Window.Resources>
+    <Grid>
+    <Grid x:Name="WorkflowBody" Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition x:Name="LogPanelRow" Height="130" />
+        </Grid.RowDefinitions>
+        <Border x:Name="ProjectHeader" Style="{StaticResource Card}" Margin="0,0,0,8" Padding="12,6">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Image Source="{StaticResource ProductLogo}" Width="34" Height="34" Margin="0,0,9,0"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
+                    <TextBlock Text="{x:Static local:App.ProductName}" FontSize="18" FontWeight="SemiBold"
+                               VerticalAlignment="Center" Margin="0,0,19,0" />
+                    <Button x:Name="HomeButton" Content="检测总览" Click="Dashboard_Click" Style="{StaticResource ToolButton}" Margin="0,0,5,0"/>
+                    <Button x:Name="CameraConfigurationButton" Content="相机配置" Click="OpenCameraConfiguration_Click"
+                            Style="{StaticResource ToolButton}" AutomationProperties.Name="相机配置" Margin="0,0,5,0" />
+                    <Button x:Name="ImportFlowImagesButton" Content="导入待检图…" Click="ImportFlowImages_Click" ToolTipService.ShowOnDisabled="True"
+                            Style="{StaticResource ToolButton}" Margin="0,0,5,0" />
+                    <Button x:Name="ProductRecipeButton" Content="产品配方" Click="OpenProductRecipes_Click"
+                            Style="{StaticResource ToolButton}" AutomationProperties.Name="产品配方" Margin="0,0,5,0" />
+                    <Button x:Name="GlobalVariablesButton" Content="全局变量" Click="OpenGlobalVariables_Click"
+                            Style="{StaticResource ToolButton}" Margin="0,0,5,0" />
+                    <Menu Background="Transparent" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center">
+                        <MenuItem x:Name="WorkflowEditMenu" Header="编辑" AutomationProperties.Name="流程编辑菜单">
+                            <MenuItem x:Name="HistoryUndoMenu" Header="撤销" InputGestureText="Ctrl+Z" Click="Undo_Click"/>
+                            <MenuItem x:Name="HistoryRedoMenu" Header="重做" InputGestureText="Ctrl+Y" Click="Redo_Click"/>
+                            <Separator/>
+                            <MenuItem x:Name="CopyNodeMenu" Header="复制节点" InputGestureText="Ctrl+C" Click="CopyNode_Click"/>
+                            <MenuItem x:Name="PasteNodeMenu" Header="粘贴节点" InputGestureText="Ctrl+V" Click="PasteNode_Click"/>
+                            <MenuItem x:Name="DuplicateNodeMenu" Header="创建节点副本" InputGestureText="Ctrl+D" Click="DuplicateNode_Click"/>
+                            <MenuItem x:Name="DeleteNodeMenu" Header="删除节点" InputGestureText="Del" Click="DeleteNode_Click"/>
+                        </MenuItem>
+                        <MenuItem x:Name="CommunicationMenu" Header="通信" AutomationProperties.Name="通信菜单">
+                            <MenuItem x:Name="OpenCommunicationMenu" Header="TCP 客户端 / 服务端"
+                                      Click="OpenCommunication_Click" />
+                            <MenuItem Header="停止 TCP 通信" Command="{Binding StopTcpCommand}" />
+                            <Separator />
+                            <MenuItem Header="通信与变量说明" InputGestureText="F1" Click="OpenWorkflowHelp_Click" />
+                        </MenuItem>
+                        <MenuItem x:Name="WorkflowHelpMenu" Header="帮助" ToolTip="打开离线操作指南 (F1)"
+                                  AutomationProperties.Name="操作指南" Click="OpenWorkflowHelp_Click" />
+                    </Menu>
+                    <Button x:Name="ReceiveEventsButton" Content="接收事件" Click="OpenReceiveEvents_Click"
+                            Style="{StaticResource ToolButton}" Margin="5,0,0,0"
+                            ToolTip="配置收到匹配的 TCP 消息时执行的流程。" />
+                    <Button x:Name="ReceiveEventsToggleButton" Content="启动接收事件" Click="ToggleReceiveEvents_Click"
+                            Style="{StaticResource ToolButton}" Margin="5,0,0,0" />
+                    <Button x:Name="ThemeSettingsButton" Content="界面配色" Click="OpenThemeSettings_Click"
+                            Style="{StaticResource ToolButton}" Margin="5,0,0,0" />
+                </StackPanel>
+                <Border DockPanel.Dock="Right" Background="{DynamicResource HoverBrush}" CornerRadius="9"
+                        VerticalAlignment="Center" Padding="10,4">
+                    <TextBlock Text="{Binding ActiveProductRecipeName, StringFormat=当前配方 · {0}}" MaxWidth="230" ToolTip="{Binding ActiveProductRecipeName}"
+                               TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AccentBrush}" />
+                </Border>
+            </DockPanel>
+        </Border>
+        <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,0,0,8" Padding="10,8">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="ValidateButton" Content="检查流程" Click="Validate_Click" Margin="0,0,5,0" />
+                    <Button x:Name="SaveButton" Content="保存" Click="Save_Click" Margin="0,0,5,0" />
+                    <Button x:Name="DebugFlowButton" Content="单独试跑" Click="DebugFlow_Click" Margin="0,0,5,0"
+                            ToolTip="仅执行正在编辑的流程和它调用的子流程，用于单独调试。" />
+                    <Button x:Name="RunButton" Content="运行所有主动流程" Click="Run_Click" ToolTipService.ShowOnDisabled="True"
+                            Style="{StaticResource PrimaryButton}" Margin="0,0,5,0" />
+                    <Button x:Name="StopButton" Content="全部停止" Click="Stop_Click" IsEnabled="False" />
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Left" Margin="0,0,12,0" VerticalAlignment="Center">
+                    <Label x:Name="FlowListLabel" Content="编辑流程" Target="{Binding ElementName=FlowSelector}" Padding="0,0,0,3" />
+                    <ComboBox x:Name="FlowSelector" Width="205" DisplayMemberPath="Title"
+                              SelectionChanged="FlowSelector_SelectionChanged" />
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Left" Margin="0,0,10,0" VerticalAlignment="Center">
+                    <Label Content="流程类型" Target="{Binding ElementName=FlowRoleSelector}" Padding="0,0,0,3" />
+                    <ComboBox x:Name="FlowRoleSelector" Width="106" SelectionChanged="FlowRole_Changed"
+                              ToolTip="主动流程随运行按钮启动。被动流程由调用或循环节点执行，也可以单独试跑。">
+                        <ComboBoxItem Content="主动流程" />
+                        <ComboBoxItem Content="被动流程" />
+                    </ComboBox>
+                </StackPanel>
+                <WrapPanel x:Name="FlowActions" DockPanel.Dock="Left" VerticalAlignment="Center">
+                    <Button x:Name="CreateFlowButton" Content="新建" Click="CreateFlow_Click" Style="{StaticResource SmallButton}" Margin="0,2,4,2" />
+                    <Button x:Name="RenameFlowButton" Content="改名" Click="RenameFlow_Click"
+                            Style="{StaticResource SmallButton}" Margin="0,2,4,2" />
+                    <Button x:Name="RemoveFlowButton" Content="删除流程" Click="RemoveFlow_Click"
+                            Style="{StaticResource SmallButton}" Margin="0,2,0,2" />
+                </WrapPanel>
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="212" />
+                <ColumnDefinition Width="*" MinWidth="305" />
+                <ColumnDefinition Width="7" />
+                <ColumnDefinition Width="380" MinWidth="310" />
+            </Grid.ColumnDefinitions>
+            <Border x:Name="WorkflowToolShelf" Style="{StaticResource Card}" Padding="10" Margin="0,0,8,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="流程工具库" Style="{StaticResource SectionTitle}" Margin="0,0,0,7" />
+                    <TextBox x:Name="ToolSearchBox" Grid.Row="1" TextChanged="ToolSearch_Changed"
+                             AutomationProperties.Name="搜索流程工具"
+                             ToolTip="按工具名称、功能或类别筛选流程工具。" />
+                    <Label Grid.Row="1" Content="搜索工具" Padding="7,0,0,0" Foreground="{DynamicResource MutedBrush}"
+                           VerticalContentAlignment="Center" IsHitTestVisible="False">
+                        <Label.Style>
+                            <Style TargetType="Label">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Text, ElementName=ToolSearchBox}" Value="">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Label.Style>
+                    </Label>
+                    <ComboBox x:Name="ToolCategorySelector" Grid.Row="2" Margin="0,6,0,0"
+                              SelectionChanged="ToolCategory_Changed" AutomationProperties.Name="流程工具类别" />
+                    <TextBlock Grid.Row="3" Text="相机工位" Foreground="{DynamicResource MutedBrush}"
+                               FontWeight="SemiBold" FontSize="11" Margin="4,10,0,3" />
+                    <ListBox x:Name="CameraPalette" Grid.Row="4" ItemTemplate="{StaticResource PaletteItem}"
+                             ItemContainerStyle="{StaticResource PaletteRow}"
+                             Background="Transparent" BorderThickness="0" MaxHeight="118"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             PreviewMouseLeftButtonDown="Palette_MouseDown" PreviewMouseMove="Palette_MouseMove"
+                             MouseDoubleClick="Palette_DoubleClick" KeyDown="Palette_KeyDown"
+                             AutomationProperties.Name="可添加到流程的相机" />
+                    <ListBox x:Name="ToolPalette" Grid.Row="5" ItemTemplate="{StaticResource PaletteItem}"
+                             ItemContainerStyle="{StaticResource PaletteRow}"
+                             Background="Transparent" BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             PreviewMouseLeftButtonDown="Palette_MouseDown" PreviewMouseMove="Palette_MouseMove"
+                             MouseDoubleClick="Palette_DoubleClick" KeyDown="Palette_KeyDown"
+                             AutomationProperties.Name="可添加到流程的节点">
+                        <ListBox.GroupStyle>
+                            <GroupStyle HeaderTemplate="{StaticResource PaletteGroup}" />
+                        </ListBox.GroupStyle>
+                    </ListBox>
+                    <StackPanel x:Name="ToolSearchEmpty" Grid.Row="5" VerticalAlignment="Top" Margin="4,10,4,0" Visibility="Collapsed">
+                        <TextBlock Text="没有匹配的工具。" Style="{StaticResource MutedText}" />
+                        <Button x:Name="ResetToolFilterButton" Content="清除筛选" Click="ResetToolFilter_Click" HorizontalAlignment="Left"
+                                Style="{StaticResource SmallButton}" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border x:Name="WorkflowCanvasCard" Grid.Column="1" Style="{StaticResource Card}" Padding="0"
+                    ClipToBounds="True">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Background="{DynamicResource PanelBrush}" Padding="10,7"
+                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,0,5,0">
+                            <Button Content="检测总览" Style="{StaticResource SmallButton}" Margin="0,0,5,0" Click="Dashboard_Click" ToolTip="返回上位机检测总览" />
+                                <Button x:Name="StationBoardButton" Style="{StaticResource SmallButton}" Content="工位总览" Margin="0,0,5,0"
+                                        Visibility="Collapsed" Click="StationBoard_Click" ToolTip="按工件号查看最新工件的各站测量、原图与标记" />
+                                <Button x:Name="GroupRunButton" Content="整组试跑…" Style="{StaticResource SmallButton}" Padding="7,3" Margin="0,0,5,0"
+                                        Click="GroupRun_Click" Visibility="Collapsed" ToolTip="选择同件全部离线图，独立建批并留档。若要计入本批，请到检测总览点「选组运行」。" />
+                                <Button x:Name="UndoButton" Style="{StaticResource SmallButton}" Content="撤销" Padding="5,3" Click="Undo_Click"
+                                        ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="撤销流程修改" />
+                                <Button x:Name="RedoButton" Style="{StaticResource SmallButton}" Content="重做" Padding="5,3" Click="Redo_Click"
+                                        Margin="3,0,0,0" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="重做流程修改" />
+                            </StackPanel>
+                            <StackPanel x:Name="CanvasLayoutButtons" DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+                                <Button x:Name="ArrangeButton" Content="纵向整理"
+                                        Style="{StaticResource SmallButton}" Margin="0,0,5,0" Click="Arrange_Click"
+                                        ToolTip="从入口节点向下排列当前流程，回环连线绕到节点右侧。" />
+                                <Button Content="适应" Style="{StaticResource SmallButton}" Margin="0,0,5,0" Click="FitGraph_Click"
+                                        ToolTip="在画布内显示整个流程。" />
+                                <Button Content="−" Style="{StaticResource SmallButton}" Click="ZoomOut_Click"
+                                        AutomationProperties.Name="缩小流程画布" />
+                                <TextBlock x:Name="ZoomLabel" Text="100%" Width="42" TextAlignment="Center" VerticalAlignment="Center" />
+                                <Button Content="＋" Style="{StaticResource SmallButton}" Click="ZoomIn_Click"
+                                        AutomationProperties.Name="放大流程画布" />
+                            </StackPanel>
+                            <TextBlock x:Name="CanvasHint" Text="拖入工具并连线。可把末端接回任何节点。"
+                                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" TextTrimming="CharacterEllipsis"
+                                       TextWrapping="Wrap" MaxHeight="36" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Border>
+                    <Grid>
+                    <ScrollViewer x:Name="GraphScroll" HorizontalScrollBarVisibility="Auto"
+                                  VerticalScrollBarVisibility="Auto" CanContentScroll="False"
+                                  SizeChanged="GraphScroll_SizeChanged" PreviewMouseWheel="GraphScroll_MouseWheel">
+                        <Grid x:Name="GraphSurface" AllowDrop="True" Focusable="True"
+                              DragOver="Canvas_DragOver" Drop="Canvas_Drop" MouseLeftButtonDown="Canvas_MouseDown">
+                            <Grid.LayoutTransform>
+                                <ScaleTransform x:Name="GraphScale" />
+                            </Grid.LayoutTransform>
+                            <Grid.Background>
+                                <DrawingBrush TileMode="Tile" Viewport="0,0,24,24" ViewportUnits="Absolute">
+                                    <DrawingBrush.Drawing>
+                                        <DrawingGroup>
+                                            <GeometryDrawing Brush="{DynamicResource PanelBrush}">
+                                                <GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,24,24" /></GeometryDrawing.Geometry>
+                                            </GeometryDrawing>
+                                            <GeometryDrawing Brush="{DynamicResource BorderBrush}">
+                                                <GeometryDrawing.Geometry><EllipseGeometry Center="1,1" RadiusX="1" RadiusY="1" /></GeometryDrawing.Geometry>
+                                            </GeometryDrawing>
+                                        </DrawingGroup>
+                                    </DrawingBrush.Drawing>
+                                </DrawingBrush>
+                            </Grid.Background>
+                            <Canvas x:Name="EdgeCanvas" />
+                            <Canvas x:Name="NodeCanvas" />
+                        </Grid>
+                    </ScrollViewer>
+                    <Grid x:Name="StationBoard" Visibility="Collapsed" Background="{DynamicResource PanelBrush}" SizeChanged="StationBoard_SizeChanged">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                        <DockPanel Margin="15,9,15,5">
+                            <TextBlock x:Name="BoardVerdict" DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center" FontSize="18" FontWeight="Bold"/>
+                            <StackPanel>
+                                <TextBlock x:Name="BoardPart" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="BoardNote" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" MaxHeight="42"
+                                           ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}" />
+                            </StackPanel>
+                        </DockPanel>
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="6,0,6,6">
+                            <ItemsControl x:Name="StationTiles" Tag="3">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><UniformGrid Columns="{Binding Tag,RelativeSource={RelativeSource AncestorType=ItemsControl}}" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource Card}" Margin="5" Padding="10,7" ToolTip="{Binding Tip}">
+                                            <Grid>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                                                </Grid.RowDefinitions>
+                                                <DockPanel Margin="0,0,0,5">
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Status}" Foreground="{Binding Ink}" FontWeight="Bold" Margin="4,0,0,0"/>
+                                                    <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                </DockPanel>
+                                                <Border Grid.Row="1" Background="#111923" Height="{Binding PreviewHeight}" CornerRadius="4">
+                                                    <Grid>
+                                                        <TextBlock Text="{Binding Placeholder}" Foreground="#BCD2E4" TextAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                                        <Image Source="{Binding Preview}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                    </Grid>
+                                                </Border>
+                                                <TextBlock Grid.Row="2" Margin="0,4,0,3" Height="40" LineHeight="19" Text="{Binding Detail}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+                                                <DockPanel Grid.Row="3">
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                        <Button Content="看标记" ToolTip="在右侧查看这一帧的检测标记" IsEnabled="{Binding HasFrame}" Click="StationFrame_Click" Style="{StaticResource SmallButton}" Padding="6,2"/>
+                                                        <Button Content="调参数" ToolTip="返回流程图并定位到本工位的检测工具" Click="StationEdit_Click" Style="{StaticResource SmallButton}" Padding="6,2" Margin="5,0,0,0"/>
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding Source}" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                </DockPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
+                    </Grid>
+                </DockPanel>
+            </Border>
+
+            <GridSplitter x:Name="SideSplitter" Grid.Column="2" Width="7" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent"
+                          ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" ShowsPreview="True"
+                          AutomationProperties.Name="调整右侧面板宽度" />
+            <Grid x:Name="WorkflowRightSide" Grid.Column="3">
+                <Grid.RowDefinitions>
+                    <RowDefinition x:Name="RunImageRow" Height="1.6*" MinHeight="165" />
+                    <RowDefinition x:Name="InspectorDivider" Height="7" />
+                    <RowDefinition x:Name="NodeInspectorRow" Height="*" MinHeight="100" />
+                </Grid.RowDefinitions>
+                <Border x:Name="RunImageCard" Style="{StaticResource Card}" Padding="9" ClipToBounds="True">
+                    <views:ProjectImagePanel x:Name="RunImagePanel" />
+                </Border>
+                <GridSplitter x:Name="InspectorSplitter" Grid.Row="1" Height="7" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent"
+                              ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" ShowsPreview="True"
+                              AutomationProperties.Name="调整运行图像面板高度" />
+                <Border x:Name="InspectorCard" Grid.Row="2" Style="{StaticResource Card}" Padding="10">
+                <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,5">
+                    <Button x:Name="ExpandInspectorButton" DockPanel.Dock="Right" Content="展开配置" Click="ExpandInspector_Click"
+                            Style="{StaticResource SmallButton}" ToolTip="切换为完整高度，方便设置节点参数" />
+                    <Button x:Name="ViewNodeOutputsButton" Content="本次输出" Click="ToggleNodeOutputs_Click"
+                            Style="{StaticResource SmallButton}" DockPanel.Dock="Right" Margin="3,0,4,0" IsEnabled="False"
+                            ToolTip="选择节点后查看本次运行的各字段和值，可直接绑定变量。" />
+                    <Button x:Name="NodeShortcut" DockPanel.Dock="Right" Visibility="Collapsed" Click="NodeShortcut_Click"
+                            Style="{StaticResource SmallButton}" Foreground="{DynamicResource AccentBrush}"
+                            IsEnabled="{Binding ElementName=InspectorFields,Path=IsEnabled}" Padding="6,2" Margin="0,0,2,0"/>
+                    <TextBlock x:Name="InspectorTitle" Text="节点配置" Style="{StaticResource SectionTitle}"
+                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </DockPanel>
+                <Grid>
+                <ScrollViewer x:Name="InspectorScroll" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock x:Name="SelectionHint" Text="选择节点以查看配置。" TextWrapping="Wrap"
+                                   Style="{StaticResource MutedText}" />
+                        <StackPanel x:Name="NodeResultFields" Visibility="Collapsed" Margin="0,0,0,6">
+                            <TextBlock x:Name="NodeOutputLabel" Style="{StaticResource FieldLabel}" />
+                            <TextBox x:Name="NodeOutputBox" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="82"
+                                     VerticalScrollBarVisibility="Auto" AutomationProperties.Name="本次节点输出" />
+                            <TextBlock x:Name="TcpReport" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,4,0,0"
+                                       Style="{StaticResource MutedText}" />
+                        </StackPanel>
+                        <StackPanel x:Name="InspectorFields" Visibility="Collapsed">
+                            <Label Content="节点名称" Target="{Binding ElementName=NodeNameBox}" Padding="0,1,0,3" />
+                            <TextBox x:Name="NodeNameBox" TextChanged="NodeName_Changed" MaxLength="80" />
+                            <WrapPanel>
+                            <Button x:Name="SetEntryButton" Content="设为入口" Click="SetEntry_Click"
+                                    Style="{StaticResource SmallButton}" HorizontalAlignment="Left" Margin="0,7,6,0"
+                                    ToolTip="执行这个流程时，从此节点开始。" />
+                            <Button x:Name="VariableBindingsButton" Content="输入／输出变量…" Click="EditVariableBindings_Click"
+                                    Style="{StaticResource SmallButton}" HorizontalAlignment="Left" Margin="0,7,0,0"
+                                    AutomationProperties.Name="编辑流程节点输入和输出变量" />
+                            </WrapPanel>
+                            <StackPanel x:Name="ProcessingFields" Margin="0,8,0,0" Visibility="Collapsed">
+                                <Label Content="接收后处理" Target="{Binding ElementName=ProcessingBox}" Padding="0,0,0,3" />
+                                <ComboBox x:Name="ProcessingBox" SelectionChanged="Processing_Changed" DisplayMemberPath="Title" SelectedValuePath="Mode" />
+                                <StackPanel x:Name="ArgumentFields" Visibility="Collapsed">
+                                    <Label x:Name="ProcessingArgumentLabel" Target="{Binding ElementName=ProcessingArgumentBox}" Padding="0,5,0,3" />
+                                    <TextBox x:Name="ProcessingArgumentBox" TextChanged="ProcessingParameter_Changed" MaxLength="2048" />
+                                </StackPanel>
+                                <StackPanel x:Name="FieldFields" Visibility="Collapsed">
+                                    <Label x:Name="ProcessingFieldLabel" Target="{Binding ElementName=ProcessingFieldBox}" Padding="0,5,0,3" />
+                                    <TextBox x:Name="ProcessingFieldBox" TextChanged="ProcessingParameter_Changed" MaxLength="64" />
+                                </StackPanel>
+                                <TextBlock x:Name="ProcessingHint" TextWrapping="Wrap" Style="{StaticResource MutedText}" Margin="0,4,0,0"/>
+                                <Expander x:Name="ReceivePreview" Header="用样例报文试算" Margin="0,5,0,0">
+                                    <StackPanel Margin="0,5,0,0">
+                                        <TextBox x:Name="ReceiveExampleBox" TextWrapping="Wrap" MaxLength="65536" MaxHeight="85" AcceptsReturn="True" TextChanged="ReceiveExample_Changed"
+                                                 VerticalScrollBarVisibility="Auto" AutomationProperties.Name="样例报文"/>
+                                        <Button x:Name="PreviewReceiveButton" Content="试算处理结果" Style="{StaticResource SmallButton}"
+                                                Margin="0,5,0,5" HorizontalAlignment="Left" Click="PreviewReceive_Click" />
+                                        <TextBox x:Name="ReceivePreviewBox" IsReadOnly="True" MaxHeight="85" TextWrapping="Wrap"
+                                                 VerticalScrollBarVisibility="Auto" AutomationProperties.Name="试算结果"/>
+                                    </StackPanel>
+                                </Expander>
+                            </StackPanel>
+                            <StackPanel x:Name="SetVariableFields" Margin="0,8,0,0" Visibility="Collapsed">
+                                <Label x:Name="DestinationLabel" Content="写入变量" Target="{Binding ElementName=SetVariableNameBox}" Padding="0,0,0,3" />
+                                <DockPanel>
+                                    <ComboBox x:Name="DestinationPicker" DockPanel.Dock="Right" Width="112" DisplayMemberPath="Title" SelectedValuePath="Name"
+                                              SelectionChanged="DestinationPicker_Changed" Margin="5,0,0,0" MaxDropDownHeight="275" AutomationProperties.Name="选择已有变量" />
+                                    <TextBox x:Name="SetVariableNameBox" TextChanged="Destination_Changed" MaxLength="64" />
+                                </DockPanel>
+                                <TextBlock x:Name="DestinationHint" TextWrapping="Wrap" Style="{StaticResource MutedText}" Margin="0,4,0,0" />
+                            </StackPanel>
+                            <StackPanel x:Name="CameraFields" Margin="0,8,0,0" Visibility="Collapsed">
+                                <Label Content="绑定相机" Target="{Binding ElementName=CameraSelector}" Padding="0,0,0,3" />
+                                <ComboBox x:Name="CameraSelector" DisplayMemberPath="Title" SelectionChanged="CameraBinding_Changed"
+                                          MaxDropDownHeight="200" />
+                                <TextBlock x:Name="CameraHint" TextWrapping="Wrap"
+                                           Style="{StaticResource MutedText}" Margin="0,5,0,0" />
+                            </StackPanel>
+                            <Border x:Name="PositionFields" Margin="0,9,0,1" Padding="9,7,9,8" Visibility="Collapsed"
+                                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
+                                <StackPanel>
+                                    <TextBlock x:Name="PositionTitle" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
+                                    <StackPanel x:Name="MatchFields" Margin="0,4,0,0">
+                                        <TextBlock x:Name="MatchModelText" TextWrapping="Wrap" Margin="0,0,0,3" />
+                                        <WrapPanel>
+                                            <Button x:Name="MatchTrain" Content="训练独立模板…" Style="{StaticResource SmallButton}"
+                                                    Click="TrainNodeTemplate_Click" Margin="0,2,4,2" Padding="6,3" />
+                                            <Button x:Name="MatchRestore" Content="用相机模板" Style="{StaticResource SmallButton}"
+                                                    Click="UseCameraTemplate_Click" Margin="0,2,0,2" Padding="6,3" />
+                                        </WrapPanel>
+                                        <WrapPanel>
+                                            <Button x:Name="MatchDraw" Content="画模板搜索框…" Click="DrawSearch_Click"
+                                                    Style="{StaticResource SmallButton}" Margin="0,2,4,2" Padding="6,3"/>
+                                            <Button x:Name="MatchClear" Content="恢复范围" Click="ClearSearch_Click"
+                                                    Style="{StaticResource SmallButton}" Margin="0,2,0,2" Padding="6,3"/>
+                                        </WrapPanel>
+                                        <UniformGrid Columns="2" Margin="0,6,0,0">
+                                            <StackPanel Margin="0,0,4,0">
+                                                <Label Content="目标数量" Target="{Binding ElementName=MatchCount}" Padding="0,0,0,3" />
+                                                <ComboBox x:Name="MatchCount" MaxDropDownHeight="210" SelectionChanged="MatchChoice_Changed" />
+                                            </StackPanel>
+                                            <StackPanel Margin="4,0,0,0">
+                                                <Label Content="选第几个" Target="{Binding ElementName=MatchIndex}" Padding="0,0,0,3" />
+                                                <ComboBox x:Name="MatchIndex" MaxDropDownHeight="210" SelectionChanged="MatchChoice_Changed" />
+                                            </StackPanel>
+                                        </UniformGrid>
+                                        <ComboBox x:Name="MatchOrder" Margin="0,6,0,0" AutomationProperties.Name="目标排序" SelectionChanged="MatchChoice_Changed" />
+                                    </StackPanel>
+                                    <ComboBox x:Name="PositionSourceSelector" DisplayMemberPath="Title" SelectedValuePath="Id"
+                                              AutomationProperties.Name="位置跟随来源" Margin="0,5,0,0" MaxDropDownHeight="280"
+                                              SelectionChanged="PositionSource_Changed"/>
+                                    <StackPanel x:Name="CorrectionFields" Margin="0,6,0,0">
+                                        <StackPanel x:Name="PositionMeasurements" />
+                                        <CheckBox x:Name="PositionDefault" Content="后续节点默认跟随此修正" Click="PositionDefault_Click"/>
+                                        <TextBlock x:Name="PositionReferenceText" TextWrapping="Wrap" Margin="0,6,0,3"/>
+                                        <WrapPanel>
+                                            <Button x:Name="PositionCapture" Content="以本次为基准" Style="{StaticResource SmallButton}" Padding="6,3"
+                                                    Margin="0,2,4,2" Click="PositionCapture_Click" ToolTip="先试跑模板匹配，再把当前目标的位置和角度作为画图基准。"/>
+                                            <Button x:Name="PositionReset" Content="用训练位置" Style="{StaticResource SmallButton}" Padding="6,3"
+                                                    Margin="0,2,0,2" Click="PositionReset_Click"/>
+                                        </WrapPanel>
+                                    </StackPanel>
+                                    <TextBlock x:Name="PositionStatus" TextWrapping="Wrap" Margin="0,5,0,0" />
+                                    <TextBlock x:Name="PositionHint" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Border>
+                            <StackPanel x:Name="ExposureFields" Margin="0,7,0,0" Visibility="Collapsed">
+                                <Label Content="曝光来源（μs）" Target="{Binding ElementName=ExposureSelector}" Padding="0,0,0,3" />
+                                <ComboBox x:Name="ExposureSelector" DisplayMemberPath="Title" SelectedValuePath="Name" MaxDropDownHeight="240"
+                                          SelectionChanged="ExposureSelector_Changed" />
+                                <TextBox x:Name="ExposureBox" Margin="0,5,0,0" TextChanged="Exposure_Changed" MaxLength="128"
+                                         AutomationProperties.Name="曝光时间（微秒）" AutomationProperties.AutomationId="FlowSetting_exposureUs" />
+                                <TextBlock x:Name="ExposureHint" TextWrapping="Wrap" Style="{StaticResource MutedText}" Margin="0,4,0,0" />
+                            </StackPanel>
+                            <StackPanel x:Name="CatalogToolFields" Margin="0,9,0,0" Visibility="Collapsed">
+                                <TextBlock x:Name="CatalogToolDescription" TextWrapping="Wrap" Style="{StaticResource MutedText}" />
+                                <StackPanel x:Name="CatalogParameterFields" />
+                                <TextBlock x:Name="CatalogToolOutputs" Margin="0,9,0,0" TextWrapping="Wrap" Style="{StaticResource MutedText}" />
+                            </StackPanel>
+                            <StackPanel x:Name="ToolFields" Margin="0,8,0,0" Visibility="Collapsed">
+                                <Label Content="工位工具" Target="{Binding ElementName=ToolSelector}" Padding="0,0,0,3" />
+                                <ComboBox x:Name="ToolSelector" DisplayMemberPath="Title" SelectedValuePath="Id"
+                                          SelectionChanged="ToolBinding_Changed" MaxDropDownHeight="230" />
+                                <StackPanel x:Name="NodeSearchFields" Margin="0,5,0,0">
+                                    <WrapPanel>
+                                        <Button x:Name="DrawSearchButton" Content="画本节点搜索框…" Style="{StaticResource SmallButton}" Padding="7,3"
+                                                Click="DrawSearch_Click" Margin="0,2,5,2"/>
+                                        <Button x:Name="ClearSearchButton" Content="恢复原框" Style="{StaticResource SmallButton}" Padding="7,3"
+                                                Click="ClearSearch_Click" Margin="0,2,0,2"/>
+                                    </WrapPanel>
+                                    <TextBlock x:Name="SearchHint" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel x:Name="CallFields" Margin="0,8,0,0" Visibility="Collapsed">
+                                <Label x:Name="CallTargetLabel" Content="调用目标" Target="{Binding ElementName=CallSelector}" Padding="0,0,0,3" />
+                                <ComboBox x:Name="CallSelector" DisplayMemberPath="Title" SelectionChanged="CallTarget_Changed"
+                                          MaxDropDownHeight="200" />
+                                <TextBlock x:Name="CallTargetHint" TextWrapping="Wrap" Style="{StaticResource MutedText}" Margin="0,4,0,0" />
+                                <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                                    <Button x:Name="OpenCalledFlowButton" Content="打开被动流程" Click="OpenCalledFlow_Click"
+                                            Style="{StaticResource SmallButton}" />
+                                    <Button x:Name="ClearCalledFlowButton" Content="解除绑定" Click="ClearCalledFlow_Click"
+                                            Style="{StaticResource SmallButton}" Margin="6,0,0,0" />
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel x:Name="LoopFields" Margin="0,8,0,0" Visibility="Collapsed">
+                                <Label x:Name="LoopCountLabel" Content="循环次数" Target="{Binding ElementName=LoopCountBox}" Padding="0,0,0,3" />
+                                <TextBox x:Name="LoopCountBox" TextChanged="Parameters_Changed" MaxLength="6" />
+                                <TextBlock Text="每轮调用所选子流程。后续节点可以读取 loopIndex 与 loopCount。"
+                                           TextWrapping="Wrap" Style="{StaticResource MutedText}" Margin="0,4,0,0" />
+                            </StackPanel>
+                            <StackPanel x:Name="DelayFields" Margin="0,8,0,0" Visibility="Collapsed">
+                                <Label Content="等待时间（毫秒）" Target="{Binding ElementName=DelayBox}" Padding="0,0,0,3" />
+                                <TextBox x:Name="DelayBox" TextChanged="Delay_Changed" MaxLength="6" />
+                            </StackPanel>
+                            <StackPanel x:Name="ConditionFields" Margin="0,8,0,0" Visibility="Collapsed">
+                                <Label Content="比较字段" Target="{Binding ElementName=CompareSourceBox}" Padding="0,0,0,3" />
+                                <TextBox x:Name="CompareSourceBox" TextChanged="Parameters_Changed" MaxLength="64" />
+                                <TextBlock Text="可用 result、text、count、area 或流程变量名。" TextWrapping="Wrap"
+                                           Style="{StaticResource MutedText}" Margin="0,4,0,0" />
+                                <Label Content="比较方式" Target="{Binding ElementName=ComparisonSelector}" Padding="0,6,0,3" />
+                                <ComboBox x:Name="ComparisonSelector" DisplayMemberPath="Title" SelectedValuePath="Value"
+                                          SelectionChanged="Parameters_Changed" />
+                                <Label Content="比较值" Target="{Binding ElementName=CompareValueBox}" Padding="0,6,0,3" />
+                                <TextBox x:Name="CompareValueBox" TextChanged="Parameters_Changed" MaxLength="1024" />
+                            </StackPanel>
+                            <StackPanel x:Name="TextFields" Margin="0,8,0,0" Visibility="Collapsed">
+                                <Label x:Name="TextTemplateLabel" Content="文本模板" Target="{Binding ElementName=TextTemplateBox}" Padding="0,0,0,3" />
+                                <TextBox x:Name="TextTemplateBox" Height="62" TextWrapping="Wrap" AcceptsReturn="True"
+                                         VerticalScrollBarVisibility="Auto" TextChanged="Parameters_Changed" MaxLength="4096" />
+                                <ComboBox x:Name="TemplateVariablePicker" DisplayMemberPath="Title" SelectedValuePath="Name"
+                                          SelectionChanged="TemplateVariable_Changed" Margin="0,5,0,0" MaxDropDownHeight="290"
+                                          AutomationProperties.Name="插入全局变量、局部变量或节点结果"/>
+                                <Button x:Name="ConvertInputButton" Visibility="Collapsed" Style="{StaticResource SmallButton}"
+                                        Click="ConvertInput_Click" HorizontalAlignment="Left" Margin="0,5,0,0" Content="转为可编辑模板"/>
+                                <TextBlock x:Name="TextTemplateHint" TextWrapping="Wrap"
+                                           Style="{StaticResource MutedText}" Margin="0,5,0,0" />
+                            </StackPanel>
+                            <StackPanel x:Name="TcpFields" Margin="0,8,0,0" Visibility="Collapsed">
+                                <Label x:Name="TcpEndpointLabel" Content="TCP 对端（可选）"
+                                       Target="{Binding ElementName=TcpEndpointBox}" Padding="0,0,0,3" />
+                                <DockPanel>
+                                    <ComboBox x:Name="PeerPicker" DockPanel.Dock="Right" DisplayMemberPath="Title" SelectedValuePath="Name"
+                                              Width="108" Margin="5,0,0,0" SelectionChanged="PeerPicker_Changed" DropDownOpened="PeerPicker_Opened"
+                                              MaxDropDownHeight="270" AutomationProperties.Name="选择 TCP 对端或回复来源" />
+                                    <TextBox x:Name="TcpEndpointBox" TextChanged="Parameters_Changed" MaxLength="256" />
+                                </DockPanel>
+                                <CheckBox x:Name="TcpConnectBox" Content="主动连接该服务端（IP:端口）" Margin="0,5,0,0"
+                                          Checked="Parameters_Changed" Unchecked="Parameters_Changed" />
+                                <TextBlock x:Name="TcpEndpointHint" TextWrapping="Wrap"
+                                           Style="{StaticResource MutedText}" Margin="0,4,0,0" />
+                                <Button x:Name="UseConnectedPeer" Visibility="Collapsed" Style="{StaticResource SmallButton}"
+                                        Click="UseConnectedPeer_Click" Margin="0,5,0,0" HorizontalAlignment="Left"
+                                        ToolTip="按客户端 IP 选择。重连换端口后仍然有效。同 IP 有多个客户端时，请指定端口。" />
+                                <StackPanel x:Name="SendFields" Visibility="Collapsed">
+                                    <Label Content="发送结束符" Target="{Binding ElementName=TcpSendEndingBox}" Padding="0,6,0,3" />
+                                    <ComboBox x:Name="TcpSendEndingBox" DisplayMemberPath="Title" SelectedValuePath="Value"
+                                              SelectionChanged="Parameters_Changed" />
+                                </StackPanel>
+                                <StackPanel x:Name="ReceiveFields" Visibility="Collapsed">
+                                    <Label Content="接收匹配方式" Target="{Binding ElementName=TcpMatchBox}" Padding="0,6,0,3" />
+                                    <ComboBox x:Name="TcpMatchBox" DisplayMemberPath="Title" SelectedValuePath="Value"
+                                              SelectionChanged="Parameters_Changed" />
+                                    <StackPanel x:Name="TcpPatternFields">
+                                        <Label Content="匹配内容" Target="{Binding ElementName=TcpPatternBox}" Padding="0,6,0,3" />
+                                        <TextBox x:Name="TcpPatternBox" TextChanged="Parameters_Changed" MaxLength="4096" />
+                                        <TextBlock x:Name="TcpPatternHint" TextWrapping="Wrap" Style="{StaticResource MutedText}"
+                                                   Margin="0,4,0,0" />
+                                    </StackPanel>
+                                    <CheckBox x:Name="TcpUseBufferedBox" Content="允许读取运行前的已缓存消息"
+                                              Checked="Parameters_Changed" Unchecked="Parameters_Changed" Margin="0,7,0,0" />
+                                    <TextBlock x:Name="ReceiveFramingTip" Text="等待匹配报文，直到收到或手动停止。UTF-8 行文本以 LF 或 CRLF 结束。"
+                                               TextWrapping="Wrap" Style="{StaticResource MutedText}" Margin="0,5,0,0" />
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel x:Name="ScriptFields" Margin="0,8,0,0" Visibility="Collapsed">
+                                <Label x:Name="ScriptFileLabel" Content="本地脚本" Target="{Binding ElementName=ScriptPathBox}" Padding="0,0,0,3" />
+                                <TextBox x:Name="ScriptPathBox" TextChanged="Parameters_Changed"
+                                         ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                                <WrapPanel Margin="0,5,0,0">
+                                    <Button x:Name="ScriptEditorButton" Content="在软件内编辑…" Style="{StaticResource SmallButton}"
+                                            Click="EditScript_Click" Margin="0,0,6,0" />
+                                    <Button Content="打开文件…" Style="{StaticResource SmallButton}" Click="BrowseScript_Click" />
+                                </WrapPanel>
+                                <Label x:Name="ScriptToolLabel" Content="解释器或编译器（可选）"
+                                       Target="{Binding ElementName=ScriptToolBox}" Padding="0,6,0,3" />
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="浏览" Style="{StaticResource SmallButton}"
+                                            Click="BrowseScriptTool_Click" Margin="5,0,0,0" />
+                                    <TextBox x:Name="ScriptToolBox" TextChanged="Parameters_Changed" />
+                                </DockPanel>
+                                <TextBlock x:Name="ScriptHint" Text="脚本从标准输入读取 JSON，标准输出供后续节点使用。"
+                                           TextWrapping="Wrap" Style="{StaticResource MutedText}" Margin="0,5,0,0" />
+                            </StackPanel>
+                            <StackPanel x:Name="TimeoutFields" Margin="0,8,0,0" Visibility="Collapsed">
+                                <Label Content="超时（毫秒）" Target="{Binding ElementName=TimeoutBox}" Padding="0,0,0,3" />
+                                <TextBox x:Name="TimeoutBox" TextChanged="Parameters_Changed" MaxLength="6" />
+                            </StackPanel>
+                            <WrapPanel Margin="0,10,0,0">
+                                <Button x:Name="DuplicateNodeButton" Content="创建副本" Click="DuplicateNode_Click" Style="{StaticResource SmallButton}"
+                                        ToolTip="在当前流程创建独立的节点副本，保留参数和变量绑定（Ctrl+D）。" Margin="0,0,8,0" />
+                                <Button x:Name="DeleteNodeButton" Content="删除节点" Click="DeleteNode_Click"
+                                        Style="{StaticResource SmallButton}" ToolTip="删除节点及关联连线。可撤销。" />
+                            </WrapPanel>
+                        </StackPanel>
+                        <Separator Margin="0,13,0,9" />
+                        <TextBlock Text="连线" Style="{StaticResource SectionTitle}" Margin="0,0,0,4" />
+                        <ListBox x:Name="LinkList" DisplayMemberPath="Title" SelectionChanged="LinkList_SelectionChanged"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" MaxHeight="185" />
+                        <Button x:Name="DeleteLinkButton" Content="删除选中连线" Click="DeleteLink_Click"
+                                IsEnabled="False" Style="{StaticResource SmallButton}" HorizontalAlignment="Left"
+                                Margin="0,7,0,0" />
+                    </StackPanel>
+                </ScrollViewer>
+                <DockPanel x:Name="OutputPanel" Visibility="Collapsed">
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,5,0,0">
+                        <Button x:Name="BindNodeFieldButton" Content="绑定所选字段…" Style="{StaticResource SmallButton}"
+                                DockPanel.Dock="Right" IsEnabled="False" Click="BindNodeField_Click"
+                                ToolTip="停止运行后，可将选中字段直接添加到输出变量表。" />
+                        <TextBlock x:Name="OutputNote" Style="{StaticResource MutedText}" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" Margin="0,0,5,0"/>
+                    </DockPanel>
+                    <DataGrid x:Name="NodeFieldsTable" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                              CanUserSortColumns="False" SelectionMode="Single" RowHeaderWidth="0"
+                              ClipboardCopyMode="ExcludeHeader" SelectionChanged="NodeField_SelectionChanged"
+                              AutomationProperties.Name="本次节点输出字段和值" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="字段" Binding="{Binding Label}" Width="1.45*" MinWidth="102"
+                                                ClipboardContentBinding="{Binding Key}" />
+                            <DataGridTextColumn Header="本次值" Binding="{Binding Display}" Width="*" MinWidth="65"
+                                                ClipboardContentBinding="{Binding Value}" />
+                        </DataGrid.Columns>
+                        <DataGrid.RowStyle>
+                            <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                                <Setter Property="ToolTip" Value="{Binding Description}" />
+                                <Setter Property="ToolTipService.ShowDuration" Value="16000" />
+                            </Style>
+                        </DataGrid.RowStyle>
+                    </DataGrid>
+                </DockPanel>
+                </Grid>
+                </DockPanel>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <Border Grid.Row="3" Style="{StaticResource Card}" Padding="10,7" Margin="0,8,0,0">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,5">
+                    <Button x:Name="ViewWorkflowResultButton" DockPanel.Dock="Right" Content="查看本次结果"
+                            Click="ViewWorkflowResult_Click" IsEnabled="False" Margin="10,0,0,0" Style="{StaticResource SmallButton}" />
+                    <TextBlock Text="运行记录" DockPanel.Dock="Left" Style="{StaticResource SectionTitle}" Margin="0,0,10,0" />
+                    <Button x:Name="LocateLogButton" DockPanel.Dock="Left" Content="定位节点" Click="LocateLog_Click" IsEnabled="False"
+                            Style="{StaticResource SmallButton}" ToolTipService.ShowOnDisabled="True" ToolTip="选择一条节点记录后定位，也可双击记录或按 Enter" />
+                    <Button x:Name="CopyLogButton" DockPanel.Dock="Left" Content="复制记录" Click="CopyLog_Click" IsEnabled="False"
+                            Style="{StaticResource SmallButton}" Margin="5,0" ToolTip="复制选中的一条，未选择时复制全部记录" />
+                    <CheckBox x:Name="FollowLog" DockPanel.Dock="Left" Content="跟随最新" VerticalAlignment="Center"
+                              Margin="3,0,8,0" IsChecked="True" Click="FollowLog_Click" ToolTip="关闭后可阅读前面的记录，流程继续运行" />
+                    <TextBlock x:Name="RunStatus" Text="等待运行" HorizontalAlignment="Right" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" MaxWidth="570" />
+                </DockPanel>
+                <ListBox x:Name="RunLog" VirtualizingPanel.IsVirtualizing="True" FontSize="11" SelectionChanged="RunLog_SelectionChanged"
+                         MouseDoubleClick="RunLog_MouseDoubleClick" PreviewKeyDown="RunLog_PreviewKeyDown"
+                         AutomationProperties.Name="运行记录，双击或回车定位节点" 
+                         ScrollViewer.HorizontalScrollBarVisibility="Auto" />
+            </DockPanel>
+        </Border>
+    </Grid>
+    <ContentControl x:Name="HomeHost" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+    </Grid>
+</Window>

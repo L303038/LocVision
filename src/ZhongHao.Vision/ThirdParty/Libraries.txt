@@ -1,0 +1,16 @@
+﻿LocVison 1.1.1 · Visual processing components
+
+OpenCvSharp4, OpenCvSharp4.runtime.win.slim 4.14.0.20261127 · shimat
+https://github.com/shimat/opencvsharp
+OpenCV 4.14.0 · OpenCV Team and contributors
+https://github.com/opencv/opencv
+ZXing.Net 0.16.11 · Michael Jahn and contributors
+https://github.com/micjahn/ZXing.Net
+Apache License 2.0 · see Apache-2.0.txt
+
+Microsoft.ML.OnnxRuntime 1.32.0 · Microsoft Corporation
+https://github.com/microsoft/onnxruntime
+See ONNX-Runtime-LICENSE.txt and ONNX-Runtime-ThirdPartyNotices.txt.
+
+The licenses for these components do not cover third-party models,
+device drivers, sample datasets, or customer recipes.

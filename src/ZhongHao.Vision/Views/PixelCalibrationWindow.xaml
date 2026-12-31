@@ -1,0 +1,93 @@
+<Window x:Class="ZhongHao.Vision.Views.PixelCalibrationWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="clr-namespace:ZhongHao.Vision.Views"
+        Title="两线标定 · 像素换算实际尺寸" Icon="{StaticResource ProductLogo}" Width="1150" Height="754"
+        MinWidth="865" MinHeight="540" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Grid Margin="14">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,12">
+            <Button DockPanel.Dock="Right" Content="选择标定图…" Click="Choose_Click" Margin="10,0,0,0" ToolTip="单独打开图片，不替换相机当前输入"/>
+            <StackPanel>
+                <TextBlock x:Name="CameraTitle" FontSize="19" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="Current" Style="{StaticResource MutedText}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+        </DockPanel>
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition Width="315"/></Grid.ColumnDefinitions>
+            <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <DockPanel Margin="0,0,0,8">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Content="适应" Click="Fit_Click" Margin="6,0,0,0"/>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Content="清空画线" Click="Clear_Click"/>
+                    <WrapPanel x:Name="LineOptions" VerticalAlignment="Center">
+                        <RadioButton x:Name="First" GroupName="edge" IsChecked="True" VerticalAlignment="Center" Checked="Edge_Checked" Margin="0,0,14,0">
+                            <StackPanel Orientation="Horizontal"><Ellipse Fill="DeepSkyBlue" Width="10" Height="10" Margin="0,0,6,0"/><TextBlock Text="基准边 A"/></StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="Second" GroupName="edge" VerticalAlignment="Center" Checked="Edge_Checked">
+                            <StackPanel Orientation="Horizontal"><Ellipse Fill="HotPink" Width="10" Height="10" Margin="0,0,6,0"/><TextBlock Text="基准边 B"/></StackPanel>
+                        </RadioButton>
+                        <Button x:Name="TuneA" Style="{StaticResource SmallButton}" Content="调 A 卡尺…" Margin="12,0,0,0" Click="Tune_Click"/>
+                        <Button x:Name="TuneB" Style="{StaticResource SmallButton}" Content="调 B 卡尺…" Margin="5,0,0,0" Click="Tune_Click"/>
+                    </WrapPanel>
+                </DockPanel>
+                <Grid Grid.Row="1">
+                    <v:CalibrationCanvas x:Name="Surface" AutomationProperties.Name="在标定图上拖动寻找两条边"/>
+                    <TextBlock x:Name="NoImage" Text="请选择标定图，或在右侧输入已测出的像素距离" Foreground="White"
+                               TextWrapping="Wrap" Margin="20" VerticalAlignment="Center" HorizontalAlignment="Center" TextAlignment="Center"/>
+                </Grid>
+                <StackPanel Grid.Row="2" Margin="0,8,0,0">
+                    <TextBlock x:Name="Source" Style="{StaticResource FieldLabel}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Style="{StaticResource MutedText}" Text="沿边拖动可快速画 A、B。点“调 A 卡尺”或“调 B 卡尺”可移动、旋转，单独选方向、极性和数量。" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Grid>
+            <Border Grid.Column="2" Style="{StaticResource Card}" Padding="12">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,0,5,0">
+                        <TextBlock Text="1   测量基准间距" Style="{StaticResource SectionTitle}"/>
+                        <ComboBox x:Name="Mode" SelectedIndex="0" SelectionChanged="Mode_Changed" Margin="0,6,0,8" AutomationProperties.Name="标定方式">
+                            <ComboBoxItem Content="在图上找两条平行边"/>
+                            <ComboBoxItem Content="使用已测出的像素距离"/>
+                        </ComboBox>
+                        <StackPanel x:Name="EdgeControls">
+                            <TextBlock x:Name="QuickHints" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,4" />
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="8"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="搜索半宽（px）" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox x:Name="HalfRange" Text="12" TextChanged="Settings_Changed" ToolTip="在画线两侧各搜索 4～256 px" AutomationProperties.Name="搜索半宽"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="边缘强度" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox x:Name="Threshold" Text="15" TextChanged="Settings_Changed" ToolTip="0.1～255。降低强度可检测对比度较弱的边缘" AutomationProperties.Name="边缘强度"/>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock x:Name="LineA" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="LineB" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            <TextBlock x:Name="RangeText" TextWrapping="Wrap" Style="{StaticResource MutedText}" Margin="0,5,0,5"/>
+                        </StackPanel>
+                        <TextBlock x:Name="PixelTitle" Text="平均间距（px）" Style="{StaticResource FieldLabel}"/>
+                        <TextBox x:Name="Pixels" FontSize="18" FontWeight="SemiBold" IsReadOnly="True" TextChanged="Size_Changed" AutomationProperties.Name="像素距离"/>
+                        <TextBlock Text="2   输入实际尺寸" Margin="0,16,0,8" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Text="两条边的实际距离（mm）" Style="{StaticResource FieldLabel}"/>
+                        <TextBox x:Name="Millimetres" FontSize="18" TextChanged="Size_Changed" AutomationProperties.Name="实际尺寸（毫米）"/>
+                        <Border Margin="0,12,0,0" Padding="10" CornerRadius="6" Background="{DynamicResource SelectedBrush}">
+                            <StackPanel>
+                                <TextBlock Text="换算结果" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="Ratio" FontSize="19" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" Margin="0,3" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="SquareRatio" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock x:Name="Tip" TextWrapping="Wrap" Margin="0,10,0,2" Foreground="{DynamicResource AccentBrush}"/>
+                        <TextBlock Text="仅用于当前配方的这台相机。保持工件与标定面等高，固定镜头、工作距离和分辨率。保存后，使用相机当量的毫米判定也会更新。" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+        <DockPanel Grid.Row="2" Margin="0,12,0,0">
+            <Button DockPanel.Dock="Right" Content="取消" IsCancel="True" Margin="8,0,0,0"/>
+            <Button x:Name="Save" DockPanel.Dock="Right" Content="保存到这台相机" Style="{StaticResource PrimaryButton}" Click="Save_Click" IsDefault="True"/>
+            <Button x:Name="Reset" Content="取消标定…" Click="Reset_Click" HorizontalAlignment="Left" Style="{StaticResource SmallButton}"/>
+        </DockPanel>
+    </Grid>
+</Window>
